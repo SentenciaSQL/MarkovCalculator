@@ -23,8 +23,19 @@ Maestría en Ciencia de Datos e IA, UASD.
 markov_streaming/   # Extraído del Colab (sin cambios de API)
 app/                # Interfaz Tkinter · 7 pestañas
 tests/              # test_propiedades + test_ejes (Colab) + test_app
-docs/               # Cuaderno y README del paquete
+docs/               # Cuaderno, guía didáctica y enunciado PDF
+scripts/            # Accesos directos Windows (.bat) y Unix (.sh)
+artifacts/          # Zip listo para entregar / subir a Colab
 ```
+
+### Material académico en `docs/`
+
+| Archivo | Contenido |
+|---|---|
+| `Colab_Markov_Streaming_v7_menu.ipynb` | Cuaderno fuente del paquete |
+| `Guia_Didactica_Streaming.docx` | Guía paso a paso para la exposición |
+| `PROYECTO_1_FINAL_PARA_PRESENTAR.pdf` | Enunciado del Proyecto Final 1 |
+| `README_paquete.md` | README original del repositorio modular |
 
 El núcleo reutiliza las funciones del cuaderno (`matmul`/`matpow`,
 `distribucion`, `estacionaria_sistema`, `ejecutar`, `ks_estadistico`, etc.).
@@ -48,6 +59,11 @@ python -m app.main
 # o
 python -m app
 ```
+
+Accesos directos:
+
+- Windows: doble clic en `scripts/run_windows.bat`
+- macOS/Linux: `bash scripts/run_unix.sh`
 
 CLI del paquete (igual que en el Colab):
 
