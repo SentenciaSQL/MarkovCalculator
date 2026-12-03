@@ -20,13 +20,26 @@ Maestría en Ciencia de Datos e IA, UASD.
 ## Estructura
 
 ```
-markov_streaming/   # Extraído del Colab (sin cambios de API)
-app/                # Interfaz Tkinter · 7 pestañas
-tests/              # test_propiedades + test_ejes (Colab) + test_app
-docs/               # Cuaderno, guía didáctica y enunciado PDF
-scripts/            # Accesos directos Windows (.bat) y Unix (.sh)
-artifacts/          # Zip listo para entregar / subir a Colab
+markov_streaming/          # Núcleo de cálculo del Colab (sin cambios de API)
+app/                       # Interfaz de escritorio en arquitectura MVC
+  modelo/                  # Estado + validación + servicios de dominio
+    servicios/             # Orquestan markov_streaming (sin UI)
+  vista/                   # Widgets Tkinter y figuras matplotlib
+    pestanas/              # Solo presentación (leer / mostrar)
+  controlador/             # Conecta eventos de la vista con el modelo
+tests/                     # test_propiedades + test_ejes + test_app
+docs/                      # Cuaderno, guía didáctica y enunciado PDF
+scripts/                   # Accesos directos Windows (.bat) y Unix (.sh)
+artifacts/                 # Zip listo para entregar / subir a Colab
 ```
+
+### Capas MVC
+
+| Capa | Responsabilidad |
+|---|---|
+| **Modelo** | Parámetros compartidos (`EstadoApp`) y servicios que llaman a `markov_streaming` |
+| **Vista** | Construcción de widgets, paneles «Paso a paso» y gráficas embebidas |
+| **Controlador** | Lee la vista, invoca el modelo, actualiza la vista; hilos para simulaciones largas |
 
 ### Material académico en `docs/`
 
