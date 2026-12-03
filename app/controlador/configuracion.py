@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from tkinter import messagebox
+from tkinter import filedialog, messagebox
 
 from app.modelo.estado import EstadoApp
+from app.modelo.servicios.megastat import generar_megastat
 from app.modelo.validacion import normalizar_filas, validar_matriz_transicion, validar_vector_probabilidad
 from app.vista.pestanas.configuracion import VistaConfiguracion
 
@@ -18,6 +19,7 @@ class ControladorConfiguracion:
             normalizar=self.normalizar,
             restaurar=self.restaurar,
             aplicar=self.aplicar,
+            megastat=self.exportar_megastat,
         )
         vista.cargar(estado.P, estado.ingresos, estado.pi0, estado.semilla, estado.N)
         estado.suscribir(lambda e: vista.cargar(e.P, e.ingresos, e.pi0, e.semilla, e.N))
@@ -84,3 +86,35 @@ class ControladorConfiguracion:
         self.estado.N = N
         self.estado.notificar()
         messagebox.showinfo("Aplicar", "Parámetros aplicados a todas las pestañas.")
+
+    def exportar_megastat(self) -> None:
+        """Genera un libro Excel estilo MegaStat con el estado actual."""
+        ruta = filedialog.asksaveasfilename(
+            title="Exportar MegaStat (Excel)",
+            defaultextension=".xlsx",
+            initialfile="MegaStat_Markov_Streaming.xlsx",
+            filetypes=[("Excel", "*.xlsx"), ("Todos", "*.*")],
+        )
+        if not ruta:
+            return
+        try:
+            generar_megastat(
+                ruta,
+                P=self.estado.P,
+                ingresos=self.estado.ingresos,
+                pi0=self.estado.pi0,
+                estados=self.estado.estados,
+                semilla=self.estado.semilla,
+                N=self.estado.N,
+                costo_campana=self.estado.costo_campana,
+                fila_campana=self.estado.fila_campana,
+            )
+            self.vista.mostrar_paso(
+                "Exportación MegaStat\n\n"
+                f"Archivo: {ruta}\n"
+                "Hojas: Portada, Descriptive Statistics, Frequency Distribution, "
+                "Sample Data, Correlation, Markov Summary, Campaign Analysis."
+            )
+            messagebox.showinfo("MegaStat", f"Excel guardado en:\n{ruta}")
+        except Exception as exc:
+            messagebox.showerror("MegaStat", f"No se pudo generar el Excel:\n{exc}")
