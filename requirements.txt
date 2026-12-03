@@ -1,0 +1,7 @@
+numpy>=1.24
+matplotlib>=3.7
+pytest>=7.0
+# Opcional: interfaz alternativa moderna (la app usa ttk por defecto)
+# customtkinter>=5.2
+# Empaquetado a .exe / binario
+# pyinstaller>=6.0
