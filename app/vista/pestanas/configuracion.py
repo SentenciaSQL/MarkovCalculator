@@ -23,13 +23,15 @@ class VistaConfiguracion(ttk.Frame):
         self._on_normalizar: Optional[Callable] = None
         self._on_restaurar: Optional[Callable] = None
         self._on_aplicar: Optional[Callable] = None
+        self._on_megastat: Optional[Callable] = None
         self._construir()
 
-    def set_callbacks(self, *, validar, normalizar, restaurar, aplicar) -> None:
+    def set_callbacks(self, *, validar, normalizar, restaurar, aplicar, megastat=None) -> None:
         self._on_validar = validar
         self._on_normalizar = normalizar
         self._on_restaurar = restaurar
         self._on_aplicar = aplicar
+        self._on_megastat = megastat
 
     def _construir(self) -> None:
         izq = ttk.Frame(self)
@@ -85,6 +87,11 @@ class VistaConfiguracion(ttk.Frame):
         ).pack(side=tk.LEFT, padx=4)
         ttk.Button(
             botones, text="Aplicar y recalcular", command=lambda: self._on_aplicar and self._on_aplicar()
+        ).pack(side=tk.LEFT, padx=4)
+        ttk.Button(
+            botones,
+            text="Exportar MegaStat (Excel)",
+            command=lambda: self._on_megastat and self._on_megastat(),
         ).pack(side=tk.LEFT, padx=4)
 
         der = ttk.Frame(self)

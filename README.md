@@ -115,3 +115,29 @@ En Windows use `;` como separador de `--add-data`.
 
 Cada pestaña tiene panel **Paso a paso**, export **PNG** y **CSV**.  
 Las simulaciones largas usan `threading` para no congelar la ventana.
+
+## Exportar MegaStat (Excel)
+
+En la pestaña **1. Configuración** pulse **Exportar MegaStat (Excel)**.  
+Se genera un `.xlsx` con hojas al estilo MegaStat:
+
+- Portada  
+- Descriptive Statistics (E[R], σ, cuartiles de la muestra, etc.)  
+- Frequency Distribution (PMF / FDA)  
+- Sample Data (simulación)  
+- Correlation (ρ entre meses)  
+- Markov Summary  
+- Campaign Analysis  
+
+También se puede generar por código:
+
+```python
+from app.modelo.servicios.megastat import generar_megastat
+from markov_streaming import config as cfg
+
+generar_megastat(
+    "MegaStat_Markov_Streaming.xlsx",
+    P=cfg.P, ingresos=cfg.INGRESO, pi0=cfg.PI0,
+    estados=cfg.ESTADOS, semilla=2026,
+)
+```
