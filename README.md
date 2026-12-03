@@ -1,56 +1,60 @@
 # Laboratorio Markov Streaming
 
-Aplicación de escritorio (Tkinter/ttk + matplotlib) para el caso universitario
-**«Variables Aleatorias y Procesos de Markov»** aplicado a una plataforma de
-streaming (Maestría en Ciencia de Datos e IA, UASD).
+Aplicación de escritorio (Tkinter/ttk + matplotlib) sobre el paquete
+`markov_streaming` del cuaderno **Colab_Markov_Streaming_v7_menu**.
 
-Con los valores por defecto (semilla **2026**) reproduce las cifras del enunciado:
+Caso: *Variables Aleatorias y Procesos de Markov* — plataforma de streaming  
+Maestría en Ciencia de Datos e IA, UASD.
+
+## Cifras del caso base (semilla 2026)
 
 | Magnitud | Valor |
 |---|---|
 | π estacionaria | ≈ [0.174, 0.215, 0.317, 0.293] |
-| E[R], σ | 9.47, 5.61 |
+| E[R], σ | 9.47, 5.61 USD/mes |
 | Tiempo de mezcla (ε=0.01) | 16 meses |
 | \|λ₂\|, ρ | 0.752, 0.749 |
-| KS (mezcla exponencial) | ≈ 0.0087 |
+| KS (horas, activos) | ≈ 0.0087 |
 | Campaña G(1), G(12) | −0.63, +1.80 USD |
 
 ## Estructura
 
 ```
-app/                  # Interfaz Tkinter (7 pestañas)
-markov_streaming/     # Núcleo de cálculo (reutilizado del cuaderno)
-tests/test_app.py     # Pytest del caso base
-requirements.txt
+markov_streaming/   # Extraído del Colab (sin cambios de API)
+app/                # Interfaz Tkinter · 7 pestañas
+tests/              # test_propiedades + test_ejes (Colab) + test_app
+docs/               # Cuaderno y README del paquete
 ```
 
-## Instalación (Windows / macOS / Linux)
+El núcleo reutiliza las funciones del cuaderno (`matmul`/`matpow`,
+`distribucion`, `estacionaria_sistema`, `ejecutar`, `ks_estadistico`, etc.).
+
+## Instalación
 
 ```bash
 python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-
-# macOS / Linux
+# Windows: .venv\Scripts\activate
+# macOS/Linux:
 source .venv/bin/activate
 
 pip install -r requirements.txt
+# Linux: sudo apt-get install python3-tk
 ```
 
-En Linux puede hacer falta el binding de Tk:
-
-```bash
-# Debian/Ubuntu
-sudo apt-get install python3-tk
-```
-
-## Ejecutar la aplicación
-
-Desde la raíz del proyecto:
+## Ejecutar
 
 ```bash
 python -m app.main
+# o
+python -m app
+```
+
+CLI del paquete (igual que en el Colab):
+
+```bash
+python -m markov_streaming resumen
+python -m markov_streaming todo --semilla 2026
+python -m markov_streaming ejes
 ```
 
 ## Pruebas
@@ -59,34 +63,26 @@ python -m app.main
 pytest -q
 ```
 
-## Generar un ejecutable con PyInstaller
+## Empaquetar .exe (PyInstaller)
 
 ```bash
 pip install pyinstaller
-pyinstaller --noconfirm --windowed --name MarkovStreaming ^
-  --add-data "markov_streaming;markov_streaming" ^
-  -m app.main
-```
-
-En macOS/Linux use `:` como separador de `--add-data` y el módulo de entrada:
-
-```bash
 pyinstaller --noconfirm --windowed --name MarkovStreaming \
   --add-data "markov_streaming:markov_streaming" \
   app/main.py
 ```
 
-El binario queda en `dist/MarkovStreaming/`.
+En Windows use `;` como separador de `--add-data`.
 
-## Pestañas
+## Pestañas de la app
 
-1. **Configuración** — editar P, ingresos, π(0), semilla y N; validar / normalizar / restaurar.
-2. **Calculadora Markov** — P^t, π(t), regularidad, π estacionaria, autovalores, mezcla, retornos.
-3. **Variables discretas** — PMF, E[R], Var, FDA, Y=aR+b, conjunta, ρ, independencia.
-4. **Variable continua** — horas H ~ mezcla exponencial, histograma/FDA, KS.
-5. **Monte Carlo** — N clientes × T meses; error vs N (1/√N).
-6. **LGN y TLC** — promedio acumulado → E[R]; histograma de medias con N(μ,σ²/n).
-7. **Campaña upgrade** — ganancia neta one-shot vs horizonte y break-even.
+1. Configuración — P 4×4, ingresos, π(0), semilla, N; Validar / Normalizar / Restaurar  
+2. Calculadora Markov — P^t, π(t), regularidad, π, \|λ₂\|, mezcla, retornos  
+3. Variables discretas — PMF, E/Var, Y=aR+b, conjunta, ρ, Cov=0≠indep  
+4. Variable continua — H ~ Exp por plan (activos), FDA, KS  
+5. Monte Carlo — cohorte N×T y error ∝ 1/√N  
+6. LGN y TLC — trayectoria eriódica + histograma de medias  
+7. Campaña upgrade — one-shot, ganancia vs horizonte, break-even  
 
-Cada pestaña incluye panel **Paso a paso**, exportación **PNG** y **CSV**.
-Las simulaciones largas corren en un hilo (`threading`) para no congelar la UI.
+Cada pestaña tiene panel **Paso a paso**, export **PNG** y **CSV**.  
+Las simulaciones largas usan `threading` para no congelar la ventana.

@@ -1,74 +1,76 @@
 """
-estado.py — Estado compartido de la aplicación (parámetros actuales).
-Eje 13/20: al cambiar la configuración, todas las pestañas se recalculan.
+estado.py — Parámetros compartidos de la aplicación.
+
+Al cambiar la configuración se actualiza también ``markov_streaming.config``
+para que el núcleo del cuaderno vea los mismos valores, y se notifica a
+todas las pestañas (Ejes 13 y 18–20).
 """
 
 from __future__ import annotations
 
-from copy import deepcopy
 from typing import Callable, List
 
 import numpy as np
 
-from markov_streaming.config import (
-    COSTOS_CAMPANA,
-    ESTADOS,
-    FILA_CAMPANA,
-    INGRESOS,
-    MEDIAS_HORAS,
-    N_BASE,
-    N_HORAS,
-    P_BASE,
-    PI0_BASE,
-    SEMILLA,
-)
+from markov_streaming import config as cfg
 
 
 class EstadoApp:
-    """Contenedor observable de parámetros del laboratorio."""
+    """Contenedor observable alineado con ``markov_streaming.config``."""
 
     def __init__(self) -> None:
-        self.estados: List[str] = list(ESTADOS)
-        self.P: np.ndarray = P_BASE.copy()
-        self.ingresos: np.ndarray = INGRESOS.copy()
-        self.pi0: np.ndarray = PI0_BASE.copy()
-        self.semilla: int = int(SEMILLA)
-        self.N: int = int(N_BASE)
-        self.medias_horas: np.ndarray = MEDIAS_HORAS.copy()
-        self.n_horas: int = int(N_HORAS)
-        self.costo_campana: float = float(COSTOS_CAMPANA)
-        self.fila_campana: np.ndarray = FILA_CAMPANA.copy()
+        self.estados: List[str] = list(cfg.ESTADOS)
+        self.P: np.ndarray = np.array(cfg.P, dtype=float, copy=True)
+        self.ingresos: np.ndarray = np.array(cfg.INGRESO, dtype=float, copy=True)
+        self.pi0: np.ndarray = np.array(cfg.PI0, dtype=float, copy=True)
+        self.semilla: int = int(cfg.SEMILLA)
+        self.N: int = 5000
+        self.medias_horas: np.ndarray = np.array(cfg.MEDIA_HORAS, dtype=float, copy=True)
+        self.n_horas: int = 20000
+        self.costo_campana: float = float(cfg.COSTO_CAMPANA)
+        self.fila_campana: np.ndarray = np.array(cfg.P_FILA_B_CAMPANA, dtype=float, copy=True)
         self._listeners: List[Callable[["EstadoApp"], None]] = []
 
     def suscribir(self, callback: Callable[["EstadoApp"], None]) -> None:
-        """Registra un callback que se invoca al notificar cambios."""
         self._listeners.append(callback)
 
     def notificar(self) -> None:
-        """Avisa a todas las pestañas para que recalculen."""
+        self._sincronizar_config()
         for cb in list(self._listeners):
             try:
                 cb(self)
             except Exception:
-                # Las pestañas manejan sus propios errores; no tumbar la app.
                 pass
 
+    def _sincronizar_config(self) -> None:
+        """Propaga el estado editable al módulo config del paquete Colab."""
+        cfg.ESTADOS = list(self.estados)
+        cfg.P = np.array(self.P, dtype=float, copy=True)
+        cfg.INGRESO = np.array(self.ingresos, dtype=float, copy=True)
+        cfg.PI0 = np.array(self.pi0, dtype=float, copy=True)
+        cfg.SEMILLA = int(self.semilla)
+        cfg.MEDIA_HORAS = np.array(self.medias_horas, dtype=float, copy=True)
+        cfg.COSTO_CAMPANA = float(self.costo_campana)
+        cfg.P_FILA_B_CAMPANA = np.array(self.fila_campana, dtype=float, copy=True)
+
     def restaurar_caso_base(self) -> None:
-        """Restaura P, ingresos, π(0), semilla y N del enunciado."""
-        self.estados = list(ESTADOS)
-        self.P = P_BASE.copy()
-        self.ingresos = INGRESOS.copy()
-        self.pi0 = PI0_BASE.copy()
-        self.semilla = int(SEMILLA)
-        self.N = int(N_BASE)
-        self.medias_horas = MEDIAS_HORAS.copy()
-        self.n_horas = int(N_HORAS)
-        self.costo_campana = float(COSTOS_CAMPANA)
-        self.fila_campana = FILA_CAMPANA.copy()
+        # Reimport fresco de los literales del módulo (valores originales del cuaderno)
+        from importlib import reload
+
+        reload(cfg)
+        self.estados = list(cfg.ESTADOS)
+        self.P = np.array(cfg.P, dtype=float, copy=True)
+        self.ingresos = np.array(cfg.INGRESO, dtype=float, copy=True)
+        self.pi0 = np.array(cfg.PI0, dtype=float, copy=True)
+        self.semilla = int(cfg.SEMILLA)
+        self.N = 5000
+        self.medias_horas = np.array(cfg.MEDIA_HORAS, dtype=float, copy=True)
+        self.n_horas = 20000
+        self.costo_campana = float(cfg.COSTO_CAMPANA)
+        self.fila_campana = np.array(cfg.P_FILA_B_CAMPANA, dtype=float, copy=True)
         self.notificar()
 
     def snapshot(self) -> dict:
-        """Copia superficial útil para exportar CSV."""
         return {
             "estados": list(self.estados),
             "P": self.P.copy(),
@@ -79,5 +81,4 @@ class EstadoApp:
         }
 
 
-# Instancia global compartida por las pestañas
 ESTADO = EstadoApp()

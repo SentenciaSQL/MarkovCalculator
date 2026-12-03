@@ -1,7 +1,4 @@
-"""
-Pestaña Variables aleatorias discretas — PMF, momentos, conjunta, ρ.
-Ejes 5–11.
-"""
+"""Pestaña Variables discretas — Ejes 1–7 (PMF, momentos, conjunta, ρ)."""
 
 from __future__ import annotations
 
@@ -11,27 +8,18 @@ from tkinter import messagebox, ttk
 import numpy as np
 
 from app.estado import EstadoApp
-from app.graficas import (
-    PanelGrafica,
-    escribir_paso,
-    exportar_csv,
-    panel_paso_a_paso,
-)
-from markov_streaming.ejes import describir_eje
-from markov_streaming.graficos import fig_heatmap_conjunta, fig_pmf_fda
-from markov_streaming.markov import distribucion_estacionaria
+from app.figuras import fig_heatmap, fig_pmf_fda
+from app.graficas import PanelGrafica, escribir_paso, exportar_csv, panel_paso_a_paso
+from markov_streaming.markov import estacionaria_sistema
 from markov_streaming.variables import (
-    correlacion_consecutiva,
-    covarianza_consecutiva,
-    conjunta_consecutiva,
-    desviacion_R,
-    esperanza_R,
+    covarianza,
+    conjunta_transicion,
+    esperanza,
     ejemplo_cov_cero_dependientes,
     fda_discreta,
-    pmf_ingreso,
-    prueba_independencia_conjunta,
-    transformar_lineal,
-    varianza_R,
+    pmf_de_funcion,
+    son_independientes,
+    varianza,
 )
 
 
@@ -39,7 +27,7 @@ class PestanaVariablesDiscretas(ttk.Frame):
     def __init__(self, master, estado: EstadoApp, **kwargs):
         super().__init__(master, **kwargs)
         self.estado = estado
-        self._ultimo_csv: list[list[object]] = []
+        self._csv: list[list[object]] = []
         self._construir()
         estado.suscribir(lambda _e: self.calcular())
         self.after(120, self.calcular)
@@ -47,133 +35,106 @@ class PestanaVariablesDiscretas(ttk.Frame):
     def _construir(self) -> None:
         top = ttk.Frame(self)
         top.pack(fill=tk.X, padx=8, pady=6)
-        ttk.Label(top, text="Y = aR + b   a=").pack(side=tk.LEFT)
-        self.var_a = tk.StringVar(value="1")
+        ttk.Label(top, text="Y = aR + b · a=").pack(side=tk.LEFT)
+        self.var_a = tk.StringVar(value="0.7")
         ttk.Entry(top, textvariable=self.var_a, width=6).pack(side=tk.LEFT)
         ttk.Label(top, text=" b=").pack(side=tk.LEFT)
-        self.var_b = tk.StringVar(value="0")
+        self.var_b = tk.StringVar(value="-1")
         ttk.Entry(top, textvariable=self.var_b, width=6).pack(side=tk.LEFT)
         ttk.Button(top, text="Calcular", command=self.calcular).pack(side=tk.LEFT, padx=8)
-        ttk.Button(top, text="Exportar gráfica (PNG)", command=self._export_png).pack(
-            side=tk.LEFT, padx=4
-        )
-        ttk.Button(top, text="Exportar resultados (CSV)", command=self._export_csv).pack(
-            side=tk.LEFT, padx=4
-        )
+        ttk.Button(top, text="Exportar gráfica (PNG)", command=self._png).pack(side=tk.LEFT, padx=4)
+        ttk.Button(top, text="Exportar resultados (CSV)", command=self._csv_btn).pack(side=tk.LEFT, padx=4)
 
         mid = ttk.Panedwindow(self, orient=tk.HORIZONTAL)
         mid.pack(fill=tk.BOTH, expand=True, padx=8, pady=4)
-        izq = ttk.Frame(mid)
-        der = ttk.Frame(mid)
+        izq, der = ttk.Frame(mid), ttk.Frame(mid)
         mid.add(izq, weight=1)
         mid.add(der, weight=1)
+        self.txt = tk.Text(izq, wrap=tk.WORD, font=("Consolas", 10))
+        self.txt.pack(fill=tk.BOTH, expand=True)
+        self.nb = ttk.Notebook(der)
+        self.nb.pack(fill=tk.BOTH, expand=True)
+        self.pmf = PanelGrafica(self.nb)
+        self.heat = PanelGrafica(self.nb)
+        self.nb.add(self.pmf, text="PMF / FDA")
+        self.nb.add(self.heat, text="Conjunta")
+        self.marco, self.paso = panel_paso_a_paso(self)
+        self.marco.pack(fill=tk.BOTH, padx=8, pady=6)
 
-        self.txt_res = tk.Text(izq, wrap=tk.WORD, font=("Consolas", 10))
-        self.txt_res.pack(fill=tk.BOTH, expand=True)
+    def _png(self) -> None:
+        (self.pmf if self.nb.index(self.nb.select()) == 0 else self.heat).exportar_png("variables.png")
 
-        self.nb_graf = ttk.Notebook(der)
-        self.nb_graf.pack(fill=tk.BOTH, expand=True)
-        self.panel_pmf = PanelGrafica(self.nb_graf)
-        self.panel_heat = PanelGrafica(self.nb_graf)
-        self.nb_graf.add(self.panel_pmf, text="PMF / FDA")
-        self.nb_graf.add(self.panel_heat, text="Conjunta")
-
-        self.marco_paso, self.txt_paso = panel_paso_a_paso(self)
-        self.marco_paso.pack(fill=tk.BOTH, padx=8, pady=6)
-
-    def _export_png(self) -> None:
-        tab = self.nb_graf.index(self.nb_graf.select())
-        (self.panel_pmf if tab == 0 else self.panel_heat).exportar_png("variables.png")
-
-    def _export_csv(self) -> None:
-        if not self._ultimo_csv:
+    def _csv_btn(self) -> None:
+        if not self._csv:
             messagebox.showwarning("CSV", "Calcule primero.")
             return
-        exportar_csv(
-            self._ultimo_csv,
-            encabezados=["concepto", "valor"],
-            nombre_sugerido="variables_discretas.csv",
-        )
+        exportar_csv(self._csv, encabezados=["concepto", "valor"], nombre_sugerido="variables.csv")
 
     def calcular(self) -> None:
         try:
             a = float(self.var_a.get().replace(",", "."))
             b = float(self.var_b.get().replace(",", "."))
         except ValueError:
-            messagebox.showerror("Variables", "a y b deben ser numéricos.")
+            messagebox.showerror("Variables", "a y b numéricos.")
             return
         try:
-            P = self.estado.P
-            r = self.estado.ingresos
-            pi = distribucion_estacionaria(P)
-            vals, probs = pmf_ingreso(pi, r)
-            mu = esperanza_R(pi, r)
-            var_def = varianza_R(pi, r, por_atajo=False)
-            var_at = varianza_R(pi, r, por_atajo=True)
-            sigma = desviacion_R(pi, r)
-            v_fda, F = fda_discreta(vals, probs)
-            ey, vary = transformar_lineal(a, b, mu, var_at)
-            joint = conjunta_consecutiva(P, pi)
-            cov = covarianza_consecutiva(P, r, pi)
-            rho = correlacion_consecutiva(P, r, pi)
-            indep = prueba_independencia_conjunta(joint)
-            ej = ejemplo_cov_cero_dependientes()
+            P, R = self.estado.P, self.estado.ingresos
+            pi = estacionaria_sistema(P)
+            mu = esperanza(R, pi)
+            var = varianza(R, pi)
+            sigma = var ** 0.5
+            vals, F = fda_discreta(R, pi)
+            g = lambda r: a * r + b
+            ys, yp = pmf_de_funcion(R, pi, g)
+            ey = esperanza(ys, yp)
+            J = conjunta_transicion(pi, P)
+            cov = covarianza(J, R, R)
+            rho = cov / var
+            indep, maxdiff = son_independientes(J)
+            Jd, d, z = ejemplo_cov_cero_dependientes()
+            cov0 = covarianza(Jd, d, z)
+            indep0, _ = son_independientes(Jd)
 
-            paso = [
-                describir_eje(7),
-                describir_eje(8),
-                describir_eje(11),
-                "",
-                f"E[R] = {' + '.join(f'{ri:.0f}·{pi_i:.3f}' for ri, pi_i in zip(r, pi))} = {mu:.2f}",
-                f"Var(R) definición = E[(R−μ)²] = {var_def:.4f}",
-                f"Var(R) atajo = E[R²]−μ² = {var_at:.4f}",
-                f"σ = √Var(R) = {sigma:.2f}",
-                f"Y=aR+b → E[Y]={ey:.2f}, Var(Y)={vary:.4f}",
-                f"Cov(R_t, R_t+1) = {cov:.4f},  ρ = {rho:.3f}",
-                f"Independencia conjunta: max|J − producto marginales| = {indep['max_diff']:.4e} "
-                f"→ independientes={indep['independientes']}",
-                "",
-                str(ej["mensaje"]),
-            ]
-            escribir_paso(self.txt_paso, "\n".join(paso))
-
-            texto = [
-                "PMF de R bajo π estacionaria:",
-            ]
-            for v, p in zip(vals, probs):
-                texto.append(f"  P(R={v:.0f}) = {p:.4f}")
-            texto.extend(
-                [
-                    f"E[R] = {mu:.4f}",
-                    f"Var (definición) = {var_def:.4f}",
-                    f"Var (atajo)      = {var_at:.4f}",
-                    f"σ = {sigma:.4f}",
-                    f"Y = {a}·R + {b} → E[Y]={ey:.4f}, Var(Y)={vary:.4f}",
-                    "",
-                    "Conjunta π_i P_ij:",
-                    np.array2string(joint, precision=4, suppress_small=True),
-                    f"Cov={cov:.4f}, ρ={rho:.4f}",
-                    f"Prueba independencia: max_diff={indep['max_diff']:.6f}, "
-                    f"independientes={indep['independientes']}",
-                    "",
-                    str(ej["mensaje"]),
-                ]
+            self.txt.delete("1.0", tk.END)
+            self.txt.insert(
+                tk.END,
+                "\n".join(
+                    [
+                        "PMF de R (= π): " + ", ".join(f"P(R={r:.0f})={p:.4f}" for r, p in zip(R, pi)),
+                        f"E[R]={mu:.4f}  Var={var:.4f}  σ={sigma:.4f}",
+                        f"Y=aR+b → soporte={ys}, E[Y]={ey:.4f}",
+                        f"Cov(R_t,R_t+1)={cov:.4f}  ρ={rho:.3f}",
+                        f"Independientes={indep} (max_diff={maxdiff:.3e})",
+                        f"Ejemplo Cov=0 pero dependientes: Cov(D,Z)={cov0:.4f}, indep={indep0}",
+                        "",
+                        "Conjunta:",
+                        np.array2string(J, precision=4),
+                    ]
+                ),
             )
-            self.txt_res.delete("1.0", tk.END)
-            self.txt_res.insert(tk.END, "\n".join(texto))
-
-            self.panel_pmf.mostrar(fig_pmf_fda(vals, probs, v_fda, F))
-            self.panel_heat.mostrar(fig_heatmap_conjunta(joint, self.estado.estados))
-
-            self._ultimo_csv = [
+            escribir_paso(
+                self.paso,
+                "\n".join(
+                    [
+                        "Eje 3: E[R] = "
+                        + " + ".join(f"{r:.0f}·{p:.3f}" for r, p in zip(R, pi))
+                        + f" = {mu:.2f}",
+                        f"Eje 4: Var(R)=E[(R−μ)²]={var:.4f}, σ={sigma:.2f}",
+                        f"Eje 7: Y=aR+b → E[Y]={ey:.2f}",
+                        f"Ejes 5–6: Cov={cov:.2f}, ρ={rho:.3f}; independientes={indep}",
+                        f"Contraejemplo: Cov(D,Z)={cov0:.4f}=0 pero indep={indep0}",
+                    ]
+                ),
+            )
+            self.pmf.mostrar(fig_pmf_fda(R, pi, vals, F))
+            self.heat.mostrar(fig_heatmap(J, self.estado.estados))
+            self._csv = [
                 ["E_R", mu],
-                ["Var_def", var_def],
-                ["Var_atajo", var_at],
+                ["Var_R", var],
                 ["sigma", sigma],
-                ["cov", cov],
                 ["rho", rho],
+                ["cov", cov],
                 ["E_Y", ey],
-                ["Var_Y", vary],
             ]
         except Exception as exc:
-            messagebox.showerror("Variables", f"Error:\n{exc}")
+            messagebox.showerror("Variables", str(exc))

@@ -1,136 +1,92 @@
-"""
-markov.py — Evolución, estacionariedad, espectro y mezcla.
-Ejes 13–17 (cadenas de Markov, regularidad, autovalores, mezcla).
-"""
-
-from __future__ import annotations
-
-from typing import Optional, Tuple
-
+"""Cadenas de Markov: distribución de estados, regularidad y estacionariedad (Ejes 18-20)."""
 import numpy as np
 
-from .algebra import potencia_matriz
+from .algebra import matmul, matpow, es_estocastica, es_vector_probabilidad
 
 
-def evolucionar(pi0: np.ndarray, P: np.ndarray, t: int) -> Tuple[np.ndarray, np.ndarray]:
-    """
-    Devuelve (P^t, π(t) = π(0) P^t). Eje 14.
-    """
-    Pt = potencia_matriz(P, t)
-    pi_t = np.asarray(pi0, dtype=float).ravel() @ Pt
-    return Pt, pi_t
+def distribucion(pi0, P, t):
+    """pi(t) = pi(0) P^t (vector fila)  (Eje 19)."""
+    if not es_vector_probabilidad(pi0) or not es_estocastica(P):
+        raise ValueError("pi0 debe ser vector de probabilidad y P estocástica")
+    return matmul(np.atleast_2d(pi0), matpow(P, t)).ravel()
 
 
-def distancia_tv(a: np.ndarray, b: np.ndarray) -> float:
-    """Distancia de variación total ‖a−b‖_TV = (1/2)∑|a_i−b_i| (eje 17)."""
-    return 0.5 * float(np.sum(np.abs(np.asarray(a) - np.asarray(b))))
+def trayectoria_distribucion(pi0, P, T):
+    """Matriz (T+1) x n con pi(0), pi(1), ..., pi(T) por recurrencia pi(t+1)=pi(t)P."""
+    out = [np.asarray(pi0, dtype=float)]
+    for _ in range(T):
+        out.append(matmul(np.atleast_2d(out[-1]), P).ravel())
+    return np.array(out)
 
 
-def es_regular(P: np.ndarray, max_k: int = 50) -> Tuple[bool, Optional[int], np.ndarray]:
-    """
-    Busca el menor k ≥ 1 tal que P^k > 0 entrada a entrada (eje 16).
-
-    Returns
-    -------
-    regular, k_min, P^k (o la última potencia intentada)
-    """
-    P = np.asarray(P, dtype=float)
-    Pk = P.copy()
-    for k in range(1, max_k + 1):
-        if np.all(Pk > 0):
-            return True, k, Pk
-        Pk = Pk @ P
-    return False, None, Pk
-
-
-def distribucion_estacionaria(P: np.ndarray) -> np.ndarray:
-    """
-    Resuelve π(P−I)=0 con ∑π_i=1 mediante sistema lineal (eje 15).
-    """
-    P = np.asarray(P, dtype=float)
+def es_regular(P, max_pot=None):
+    """Regular si existe k con P^k > 0 (todas las entradas). Cota de Wielandt: (n-1)^2+1."""
     n = P.shape[0]
-    A = (P - np.eye(n)).T
-    A[-1, :] = 1.0
-    b = np.zeros(n)
-    b[-1] = 1.0
-    pi = np.linalg.solve(A, b)
-    pi = np.real(pi)
-    pi = np.maximum(pi, 0.0)
-    return pi / pi.sum()
+    max_pot = max_pot or (n - 1) ** 2 + 1
+    Q = np.eye(n)
+    for k in range(1, max_pot + 1):
+        Q = matmul(Q, P)
+        if np.all(Q > 0):
+            return True, k
+    return False, None
 
 
-def estacionaria_autovector(P: np.ndarray) -> np.ndarray:
-    """
-    Obtiene π como autovector izquierdo de P asociado a λ=1 (eje 15 y 17).
-    """
-    P = np.asarray(P, dtype=float)
-    w, V = np.linalg.eig(P.T)
-    idx = int(np.argmin(np.abs(w - 1.0)))
-    pi = np.real(V[:, idx])
-    if np.sum(pi) < 0:
-        pi = -pi
-    pi = np.maximum(pi, 0.0)
-    return pi / pi.sum()
-
-
-def autovalores_P(P: np.ndarray) -> Tuple[np.ndarray, float]:
-    """
-    Autovalores de P y módulo del segundo autovalor |λ₂| (eje 17).
-    """
-    w = np.linalg.eigvals(np.asarray(P, dtype=float))
-    # Ordenar por módulo descendente
-    orden = np.argsort(-np.abs(w))
-    w_ord = w[orden]
-    mods = np.abs(w_ord)
-    lam2 = float(mods[1]) if len(mods) > 1 else 0.0
-    return w_ord, lam2
-
-
-def tiempo_mezcla(
-    P: np.ndarray,
-    epsilon: float = 0.01,
-    pi: Optional[np.ndarray] = None,
-    max_t: int = 500,
-) -> int:
-    """
-    Menor t tal que max_i ‖e_i P^t − π‖_TV < ε (mezcla en el peor caso, eje 17).
-    """
-    P = np.asarray(P, dtype=float)
+def estacionaria_sistema(P):
+    """Resuelve pi(P - I) = 0 con sum pi = 1 (sistema sobredeterminado, mínimos cuadrados)."""
     n = P.shape[0]
-    if pi is None:
-        pi = distribucion_estacionaria(P)
-    # Potencias sucesivas de cada fila
-    Pk = np.eye(n)
-    for t in range(1, max_t + 1):
-        Pk = Pk @ P
-        if all(distancia_tv(Pk[i], pi) < epsilon for i in range(n)):
+    A = np.vstack([(P - np.eye(n)).T, np.ones(n)])
+    b = np.zeros(n + 1); b[-1] = 1.0
+    pi, *_ = np.linalg.lstsq(A, b, rcond=None)
+    return pi
+
+
+def estacionaria_espectral(P):
+    """Autovector izquierdo de P asociado al autovalor 1, normalizado."""
+    vals, vecs = np.linalg.eig(P.T)
+    k = np.argmin(np.abs(vals - 1))
+    v = np.real(vecs[:, k])
+    return v / v.sum(), np.sort(np.abs(vals))[::-1]
+
+
+def simular_cadena(P, x0, T, rng):
+    """Simula X_0..X_T por el método de la transformada inversa sobre cada fila."""
+    acum = np.cumsum(P, axis=1)
+    x = np.empty(T + 1, dtype=int)
+    x[0] = x0
+    u = rng.random(T)
+    for t in range(T):
+        x[t + 1] = min(np.searchsorted(acum[x[t]], u[t], side="right"), P.shape[0] - 1)
+    return x
+
+
+def simular_cohorte(P, pi0, N, T, rng):
+    """Simula N clientes independientes durante T meses (vectorizado). Devuelve N x (T+1)."""
+    n = P.shape[0]
+    acum = np.cumsum(P, axis=1)
+    X = np.empty((N, T + 1), dtype=int)
+    X[:, 0] = rng.choice(n, size=N, p=pi0)
+    for t in range(T):
+        u = rng.random(N)
+        X[:, t + 1] = np.minimum((u[:, None] > acum[X[:, t]]).sum(axis=1), n - 1)
+    return X
+
+
+def estimar_P(secuencias, n):
+    """Estimador de máxima verosimilitud: P_ij = n_ij / n_i."""
+    C = np.zeros((n, n))
+    for s in np.atleast_2d(secuencias):
+        np.add.at(C, (s[:-1], s[1:]), 1)
+    totales = C.sum(axis=1, keepdims=True)
+    if np.any(totales == 0):
+        raise ValueError("Al menos un estado no registra transiciones salientes en la muestra.")
+    return C / totales
+
+
+def tiempo_mezcla(P, pi, eps=0.01):
+    """Menor t tal que max_i ||P^t(i,.) - pi||_TV <= eps."""
+    Q = np.eye(P.shape[0])
+    for t in range(1, 1000):
+        Q = matmul(Q, P)
+        if 0.5 * np.abs(Q - pi).sum(axis=1).max() <= eps:
             return t
-    return max_t
-
-
-def trayectoria_distribuciones(
-    pi0: np.ndarray, P: np.ndarray, T: int
-) -> np.ndarray:
-    """
-    Matriz (T+1)×n con π(0),…,π(T). Eje 14.
-    """
-    pi = np.asarray(pi0, dtype=float).ravel().copy()
-    P = np.asarray(P, dtype=float)
-    out = np.zeros((T + 1, len(pi)))
-    out[0] = pi
-    for t in range(1, T + 1):
-        pi = pi @ P
-        out[t] = pi
-    return out
-
-
-def tiempos_retorno_medios(pi: Optional[np.ndarray] = None, P: Optional[np.ndarray] = None) -> np.ndarray:
-    """
-    Tiempo medio de retorno m_i = 1/π_i (eje 16, ergodicidad).
-    """
-    if pi is None:
-        if P is None:
-            raise ValueError("Se requiere π o P.")
-        pi = distribucion_estacionaria(P)
-    pi = np.asarray(pi, dtype=float).ravel()
-    return 1.0 / np.maximum(pi, 1e-15)
+    return None

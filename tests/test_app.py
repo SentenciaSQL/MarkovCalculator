@@ -1,85 +1,65 @@
-"""
-tests/test_app.py — Verifica que el caso base reproduce las cifras del enunciado.
-"""
+"""Verifica las cifras del caso base (semilla 2026) usando el paquete del Colab."""
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
-from markov_streaming import (
-    COSTOS_CAMPANA,
-    FILA_CAMPANA,
-    INGRESOS,
-    MEDIAS_HORAS,
-    N_HORAS,
-    P_BASE,
-    PI0_BASE,
-    SEMILLA,
-    autovalores_P,
-    correlacion_consecutiva,
-    desviacion_R,
-    distribucion_estacionaria,
-    esperanza_R,
-    estacionaria_autovector,
-    estadistico_ks_mezcla,
-    ganancia_campana,
-    mezclar_horas_exponenciales,
-    tiempo_mezcla,
-)
+from markov_streaming import config as cfg
+from markov_streaming.analisis import ejecutar
+from markov_streaming.markov import estacionaria_sistema, tiempo_mezcla
+from markov_streaming.variables import esperanza, varianza
 
 
-@pytest.fixture
-def pi():
-    return distribucion_estacionaria(P_BASE)
+@pytest.fixture(scope="module")
+def res():
+    return ejecutar(semilla=2026, rapido=False)
 
 
-def test_estacionaria_valores(pi):
-    assert pi == pytest.approx([0.174, 0.215, 0.317, 0.293], abs=5e-3)
+def test_estacionaria(res):
+    assert res["pi"] == pytest.approx([0.174, 0.215, 0.317, 0.293], abs=5e-3)
 
 
-def test_estacionaria_coincide_autovector(pi):
-    pi_eig = estacionaria_autovector(P_BASE)
-    assert pi == pytest.approx(pi_eig, abs=1e-9)
+def test_esperanza_sigma(res):
+    assert res["ER"] == pytest.approx(9.47, abs=5e-3)
+    assert res["sdR"] == pytest.approx(5.61, abs=5e-3)
 
 
-def test_esperanza_y_sigma(pi):
-    assert esperanza_R(pi, INGRESOS) == pytest.approx(9.47, abs=5e-3)
-    assert desviacion_R(pi, INGRESOS) == pytest.approx(5.61, abs=5e-3)
+def test_mezcla_y_espectro(res):
+    assert res["lambda2"] == pytest.approx(0.752, abs=5e-3)
+    assert res["t_mezcla"] == 16
+    assert tiempo_mezcla(cfg.P, estacionaria_sistema(cfg.P), 0.01) == 16
 
 
-def test_autovalor_y_mezcla(pi):
-    _, lam2 = autovalores_P(P_BASE)
-    assert lam2 == pytest.approx(0.752, abs=5e-3)
-    assert tiempo_mezcla(P_BASE, epsilon=0.01, pi=pi) == 16
+def test_correlacion(res):
+    assert res["corr_Rt_Rt1"] == pytest.approx(0.749, abs=5e-3)
 
 
-def test_correlacion(pi):
-    rho = correlacion_consecutiva(P_BASE, INGRESOS, pi)
-    assert rho == pytest.approx(0.749, abs=5e-3)
+def test_ks(res):
+    assert res["H_ks"] == pytest.approx(0.0087, abs=5e-4)
 
 
-def test_ks_mezcla_exponencial(pi):
-    muestra = mezclar_horas_exponenciales(MEDIAS_HORAS, pi, N_HORAS, SEMILLA)
-    ks = estadistico_ks_mezcla(muestra, MEDIAS_HORAS, pi)
-    assert ks == pytest.approx(0.0087, abs=5e-4)
+def test_campana(res):
+    assert res["campana"]["ventaja_1m"] == pytest.approx(-0.63, abs=5e-3)
+    assert res["campana"]["ventaja_12m"] == pytest.approx(1.80, abs=5e-2)
 
 
-def test_campana_upgrade():
-    g1 = ganancia_campana(P_BASE, INGRESOS, FILA_CAMPANA, COSTOS_CAMPANA, 1)
-    g12 = ganancia_campana(P_BASE, INGRESOS, FILA_CAMPANA, COSTOS_CAMPANA, 12)
-    assert g1 == pytest.approx(-0.63, abs=5e-3)
-    assert g12 == pytest.approx(1.80, abs=5e-2)
+def test_config_caso_base():
+    assert list(cfg.ESTADOS) == ["Inactivo", "Básico", "Estándar", "Premium"]
+    assert cfg.INGRESO.tolist() == [0.0, 6.0, 11.0, 16.0]
+    assert cfg.MEDIA_HORAS.tolist() == [0.0, 1.2, 1.8, 2.6]
+    assert np.allclose(cfg.PI0, [0, 1, 0, 0])
+    assert cfg.SEMILLA == 2026
 
 
-def test_pi0_y_matriz_caso_base():
-    assert PI0_BASE == pytest.approx([0, 1, 0, 0])
-    assert P_BASE.shape == (4, 4)
-    assert np.allclose(P_BASE.sum(axis=1), 1.0)
-
-
-def test_estado_app_importable():
+def test_app_estado_importable():
     from app.estado import ESTADO
 
     assert ESTADO.semilla == 2026
-    assert list(ESTADO.estados) == ["Inactivo", "Básico", "Estándar", "Premium"]
+    assert ESTADO.ingresos.tolist() == [0.0, 6.0, 11.0, 16.0]
+
+
+def test_momentos_directos():
+    pi = estacionaria_sistema(cfg.P)
+    assert esperanza(cfg.INGRESO, pi) == pytest.approx(9.47, abs=5e-3)
+    assert varianza(cfg.INGRESO, pi) ** 0.5 == pytest.approx(5.61, abs=5e-3)

@@ -1,234 +1,119 @@
-"""
-graficos.py — Figuras matplotlib reutilizables del paquete (eje 14–20).
-La app embebe estas (u otras) con FigureCanvasTkAgg.
-"""
-
-from __future__ import annotations
-
-from typing import Optional, Sequence
-
+"""Visualizaciones del proyecto (matplotlib). Paleta categórica validada (CVD-safe)."""
 import numpy as np
-from matplotlib.figure import Figure
+import matplotlib.pyplot as plt
 
-from .analisis import densidad_mezcla_exponencial, fda_mezcla_exponencial
-from .markov import distribucion_estacionaria, trayectoria_distribuciones
-
-
-def fig_evolucion_pi(
-    pi0: np.ndarray,
-    P: np.ndarray,
-    T: int = 40,
-    estados: Optional[Sequence[str]] = None,
-    pi: Optional[np.ndarray] = None,
-) -> Figure:
-    """Evolución de π(t) con líneas horizontales de π (eje 14–15)."""
-    traj = trayectoria_distribuciones(pi0, P, T)
-    if pi is None:
-        pi = distribucion_estacionaria(P)
-    if estados is None:
-        estados = [f"E{i}" for i in range(P.shape[0])]
-    fig = Figure(figsize=(7, 4), dpi=100)
-    ax = fig.add_subplot(111)
-    xs = np.arange(T + 1)
-    for i, nombre in enumerate(estados):
-        ax.plot(xs, traj[:, i], label=nombre, linewidth=2)
-        ax.axhline(pi[i], color=ax.lines[-1].get_color(), linestyle="--", alpha=0.5)
-    ax.set_xlabel("Mes t")
-    ax.set_ylabel("π_i(t)")
-    ax.set_title("Evolución de la distribución y límite estacionario")
-    ax.legend(loc="best", fontsize=8)
-    ax.grid(True, alpha=0.3)
-    fig.tight_layout()
-    return fig
+COL = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]   # I, B, E, P (orden fijo)
+TINTA, TINTA2, GRID = "#1f2430", "#5b6170", "#e6e8ec"
+plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "axes.edgecolor": "#c9cdd4",
+                     "axes.labelcolor": TINTA2, "xtick.color": TINTA2, "ytick.color": TINTA2,
+                     "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
+                     "grid.color": GRID, "grid.linewidth": 0.8, "axes.titleweight": "bold",
+                     "axes.titlesize": 11, "axes.titlecolor": TINTA, "legend.frameon": False})
 
 
-def fig_independencia_inicial(
-    P: np.ndarray,
-    T: int = 40,
-    estados: Optional[Sequence[str]] = None,
-) -> Figure:
-    """Convergencia desde 4 condiciones iniciales distintas (eje 15–16)."""
-    n = P.shape[0]
-    if estados is None:
-        estados = [f"E{i}" for i in range(n)]
-    fig = Figure(figsize=(7, 4), dpi=100)
-    ax = fig.add_subplot(111)
-    for i in range(n):
-        pi0 = np.zeros(n)
-        pi0[i] = 1.0
-        traj = trayectoria_distribuciones(pi0, P, T)
-        # Distancia L1 a la estacionaria
-        pi = distribucion_estacionaria(P)
-        dist = 0.5 * np.sum(np.abs(traj - pi), axis=1)
-        ax.plot(np.arange(T + 1), dist, label=f"Inicio: {estados[i]}", linewidth=2)
-    ax.set_xlabel("Mes t")
-    ax.set_ylabel("‖π(t)−π‖_TV")
-    ax.set_title("Independencia del estado inicial (convergencia)")
-    ax.legend(fontsize=8)
-    ax.grid(True, alpha=0.3)
-    fig.tight_layout()
-    return fig
+def _guardar(fig, ruta):
+    fig.tight_layout(); fig.savefig(ruta, dpi=200); plt.close(fig)
 
 
-def fig_pmf_fda(
-    valores: np.ndarray, probs: np.ndarray, F_vals: np.ndarray, F: np.ndarray
-) -> Figure:
-    """PMF y FDA en escalera de R (ejes 6 y 10)."""
-    fig = Figure(figsize=(7, 4), dpi=100)
-    ax1 = fig.add_subplot(121)
-    ax1.vlines(valores, 0, probs, linewidth=2)
-    ax1.plot(valores, probs, "o")
-    ax1.set_title("PMF de R")
-    ax1.set_xlabel("USD/mes")
-    ax1.set_ylabel("P(R=r)")
-    ax1.grid(True, alpha=0.3)
-
-    ax2 = fig.add_subplot(122)
-    # Escalera
-    xs = [F_vals[0] - 1]
-    ys = [0.0]
-    for v, f in zip(F_vals, F):
-        xs.extend([v, v])
-        ys.extend([ys[-1], f])
-    xs.append(F_vals[-1] + 1)
-    ys.append(F[-1])
-    ax2.plot(xs, ys, drawstyle="steps-post", linewidth=2)
-    ax2.set_title("FDA de R")
-    ax2.set_xlabel("USD/mes")
-    ax2.set_ylabel("F(r)")
-    ax2.grid(True, alpha=0.3)
-    fig.tight_layout()
-    return fig
+def evolucion(res, ruta):
+    fig, ax = plt.subplots(figsize=(7, 3.6))
+    traj = res["traj"]; t = np.arange(len(traj))
+    for k, nombre in enumerate(res["estados"]):
+        ax.plot(t, traj[:, k], color=COL[k], lw=2, label=f"{nombre} (π={res['pi'][k]:.3f})")
+        ax.axhline(res["pi"][k], color=COL[k], lw=1, ls=":")
+    ax.set_xlabel("Mes t"); ax.set_ylabel(r"$\pi_i^{(t)}$")
+    ax.set_title(r"Evolución de $\pi^{(t)}=\pi^{(0)}P^t$ (inicio: 100% Básico)")
+    ax.set_xlim(0, len(traj)); ax.legend(ncol=2, loc="upper right", fontsize=8)
+    _guardar(fig, ruta)
 
 
-def fig_heatmap_conjunta(joint: np.ndarray, estados: Sequence[str]) -> Figure:
-    """Mapa de calor de la conjunta (R_t, R_{t+1}) vía estados (eje 11)."""
-    fig = Figure(figsize=(5.5, 4.5), dpi=100)
-    ax = fig.add_subplot(111)
-    im = ax.imshow(joint, cmap="YlOrBr", origin="upper")
-    ax.set_xticks(range(len(estados)))
-    ax.set_yticks(range(len(estados)))
-    ax.set_xticklabels(estados, rotation=45, ha="right")
-    ax.set_yticklabels(estados)
-    ax.set_xlabel("Estado en t+1")
-    ax.set_ylabel("Estado en t")
-    ax.set_title("Conjunta estacionaria π_i P_ij")
-    for i in range(joint.shape[0]):
-        for j in range(joint.shape[1]):
-            ax.text(j, i, f"{joint[i, j]:.3f}", ha="center", va="center", fontsize=8)
-    fig.colorbar(im, ax=ax, fraction=0.046)
-    fig.tight_layout()
-    return fig
+def iniciales(res, ruta):
+    """Cuatro paneles: cada punto de partida y los cuatro estados; todos llegan a la misma pi."""
+    fig, axs = plt.subplots(1, 4, figsize=(11, 3.0), sharey=True)
+    for ax, (nombre, tr) in zip(axs, res["iniciales"].items()):
+        for k in range(tr.shape[1]):
+            ax.plot(tr[:, k], color=COL[k], lw=2)
+        ax.set_title(nombre, loc="left", fontsize=10)
+        ax.set_xlabel("Mes t")
+    axs[0].set_ylabel("Probabilidad")
+    orden = np.argsort(res["pi"])
+    ys = np.array(res["pi"], dtype=float)
+    for a, b in zip(orden[:-1], orden[1:]):
+        if ys[b] - ys[a] < 0.06:
+            ys[b] = ys[a] + 0.06
+    for k, nombre in enumerate(res["estados"]):
+        axs[-1].text(25, ys[k], nombre, va="center", fontsize=8)
+    axs[-1].set_xlim(0, 34)
+    fig.suptitle("Distinto punto de partida, mismo destino π (cadena regular)", x=0.01, ha="left", fontweight="bold")
+    _guardar(fig, ruta)
 
 
-def fig_horas_exponencial(
-    muestra: np.ndarray, medias: np.ndarray, pi: np.ndarray
-) -> Figure:
-    """Histograma vs densidad y FDA empírica vs teórica (eje 12)."""
-    fig = Figure(figsize=(7.5, 4), dpi=100)
-    ax1 = fig.add_subplot(121)
-    ax1.hist(muestra, bins=40, density=True, alpha=0.55, color="#2f6f8f", label="Histograma")
-    xs = np.linspace(0, max(np.quantile(muestra, 0.99), 1e-6), 300)
-    ax1.plot(xs, densidad_mezcla_exponencial(xs, medias, pi), "r-", lw=2, label="Densidad mezcla")
-    ax1.set_title("Horas diarias H")
-    ax1.set_xlabel("Horas")
-    ax1.legend(fontsize=8)
-    ax1.grid(True, alpha=0.3)
-
-    ax2 = fig.add_subplot(122)
-    m_sorted = np.sort(muestra)
-    emp = np.arange(1, len(m_sorted) + 1) / len(m_sorted)
-    ax2.step(m_sorted, emp, where="post", label="FDA empírica")
-    ax2.plot(m_sorted, fda_mezcla_exponencial(m_sorted, medias, pi), "r-", lw=2, label="FDA teórica")
-    ax2.set_title("FDA empírica vs teórica")
-    ax2.set_xlabel("Horas")
-    ax2.legend(fontsize=8)
-    ax2.grid(True, alpha=0.3)
-    fig.tight_layout()
-    return fig
+def lgn(res, ruta):
+    fig, ax = plt.subplots(figsize=(7, 3.2))
+    p = res["lgn_prom"]; n = np.arange(1, len(p) + 1)
+    ax.semilogx(n, p, color=COL[0], lw=1.6, label="Promedio acumulado (una trayectoria)")
+    ax.axhline(res["ER"], color=TINTA, lw=1.2, ls="--", label=f"E_π[R] = {res['ER']:.3f}")
+    ax.set_xlabel("Meses simulados n (escala log)"); ax.set_ylabel("USD/mes")
+    ax.set_title("Ley de los Grandes Números (teorema ergódico)"); ax.legend(fontsize=8)
+    _guardar(fig, ruta)
 
 
-def fig_montecarlo_barras(
-    freq: np.ndarray, pi_t: np.ndarray, estados: Sequence[str]
-) -> Figure:
-    """Barras: frecuencia simulada vs π(T) exacta (eje 18)."""
-    fig = Figure(figsize=(6.5, 4), dpi=100)
-    ax = fig.add_subplot(111)
-    x = np.arange(len(estados))
-    w = 0.35
-    ax.bar(x - w / 2, freq, w, label="Simulado", color="#3d7ea6")
-    ax.bar(x + w / 2, pi_t, w, label="π(T) exacta", color="#c47b2c")
-    ax.set_xticks(x)
-    ax.set_xticklabels(estados)
-    ax.set_ylabel("Probabilidad")
-    ax.set_title("Monte Carlo vs distribución exacta")
-    ax.legend()
-    ax.grid(True, axis="y", alpha=0.3)
-    fig.tight_layout()
-    return fig
+def tlc(res, ruta):
+    fig, axs = plt.subplots(1, 3, figsize=(8.5, 2.9), sharey=False)
+    mu, sd = res["ER"], res["sdR"]
+    for ax, (m, medias) in zip(axs, res["tlc"].items()):
+        ax.hist(medias, bins=(14 if m == 5 else 30) if m > 1 else np.arange(-1, 18, 1), density=True,
+                color=COL[2], edgecolor="white", lw=0.5)
+        if m > 1:
+            x = np.linspace(medias.min(), medias.max(), 200); s = sd / np.sqrt(m)
+            ax.plot(x, np.exp(-(x - mu) ** 2 / (2 * s * s)) / (s * np.sqrt(2 * np.pi)), color=TINTA, lw=1.6)
+        ax.set_title(f"n = {m}"); ax.set_xlabel(r"$\bar R_n$")
+    fig.suptitle("Teorema del Límite Central: medias de n clientes vs N(μ, σ²/n)", fontweight="bold", fontsize=11, color=TINTA)
+    _guardar(fig, ruta)
 
 
-def fig_error_loglog(ns: np.ndarray, errores: np.ndarray) -> Figure:
-    """Error vs N en log-log con referencia 1/√N (eje 18)."""
-    fig = Figure(figsize=(6, 4), dpi=100)
-    ax = fig.add_subplot(111)
-    ax.loglog(ns, errores, "o-", label="‖f̂−π(T)‖₁")
-    # Recta de referencia proporcional a 1/√N anclada en el primer punto
-    ref = errores[0] * np.sqrt(ns[0] / ns)
-    ax.loglog(ns, ref, "--", label="Referencia ∝ 1/√N")
-    ax.set_xlabel("N clientes")
-    ax.set_ylabel("Error")
-    ax.set_title("Convergencia Monte Carlo")
-    ax.legend()
-    ax.grid(True, which="both", alpha=0.3)
-    fig.tight_layout()
-    return fig
+def monte_carlo(res, ruta):
+    fig, ax = plt.subplots(figsize=(6, 3.2))
+    mc = res["mc"]
+    ax.loglog(mc[:, 0], mc[:, 1], "o-", color=COL[0], lw=2, ms=6, label="Error L1 medio")
+    ref = mc[0, 1] * np.sqrt(mc[0, 0] / mc[:, 0])
+    ax.loglog(mc[:, 0], ref, "--", color=TINTA2, lw=1.2, label=r"Referencia $\propto N^{-1/2}$")
+    ax.set_xlabel("Clientes simulados N"); ax.set_ylabel(r"$\|\hat\pi-\pi^{(24)}\|_1$")
+    ax.set_title(f"Convergencia Monte Carlo (pendiente = {res['mc_pendiente']:.2f})"); ax.legend(fontsize=8)
+    _guardar(fig, ruta)
 
 
-def fig_promedio_ergodico(
-    acum: np.ndarray, mu: float
-) -> Figure:
-    """Promedio acumulado → E[R] (eje 19)."""
-    fig = Figure(figsize=(6.5, 4), dpi=100)
-    ax = fig.add_subplot(111)
-    ax.plot(np.arange(1, len(acum) + 1), acum, lw=1.5, label="Promedio acumulado")
-    ax.axhline(mu, color="crimson", ls="--", label=f"E[R]={mu:.2f}")
-    ax.set_xlabel("Mes t")
-    ax.set_ylabel("Promedio de ingresos")
-    ax.set_title("Teorema ergódico / LGN en la trayectoria")
-    ax.legend()
-    ax.grid(True, alpha=0.3)
-    fig.tight_layout()
-    return fig
+def fda(res, ruta):
+    fig, axs = plt.subplots(1, 2, figsize=(8.5, 3.0))
+    x, F = res["FDA_R"]
+    xs = np.concatenate([[-2], x, [18]]); Fs = np.concatenate([[0], F, [1]])
+    axs[0].step(xs, Fs, where="post", color=COL[0], lw=2)
+    axs[0].plot(x, F, "o", color=COL[0], ms=6)
+    axs[0].set_title("FDA discreta del ingreso R"); axs[0].set_xlabel("USD/mes"); axs[0].set_ylabel(r"$F_R(r)$")
+    H = res["H_muestra"]; g = np.linspace(0, 10, 300)
+    from .variables import fda_empirica
+    axs[1].plot(g, fda_empirica(H, g), color=COL[2], lw=2.4, label="Empírica (simulación)")
+    axs[1].plot(g, res["Fmix"](g), "--", color=TINTA, lw=1.4, label="Teórica (mezcla exponencial)")
+    axs[1].set_title(f"FDA continua de horas diarias H (KS = {res['H_ks']:.3f})"); axs[1].set_xlabel("horas/día")
+    axs[1].legend(fontsize=8)
+    _guardar(fig, ruta)
 
 
-def fig_tlc_histograma(
-    medias: np.ndarray, mu: float, se: float
-) -> Figure:
-    """Histograma de medias muestrales + N(μ, σ²/n) (eje 19)."""
-    fig = Figure(figsize=(6.5, 4), dpi=100)
-    ax = fig.add_subplot(111)
-    ax.hist(medias, bins=30, density=True, alpha=0.6, color="#2f6f8f", label="Medias muestrales")
-    xs = np.linspace(mu - 4 * se, mu + 4 * se, 250)
-    dens = (1.0 / (se * np.sqrt(2 * np.pi))) * np.exp(-0.5 * ((xs - mu) / se) ** 2)
-    ax.plot(xs, dens, "r-", lw=2, label=r"N(μ, σ²/n)")
-    ax.set_title("Teorema del límite central")
-    ax.set_xlabel("Media muestral")
-    ax.legend()
-    ax.grid(True, alpha=0.3)
-    fig.tight_layout()
-    return fig
+def sensibilidad(res, ruta):
+    fig, ax = plt.subplots(figsize=(6, 3.0))
+    s = res["sens_churn"]
+    ax.plot(s[:, 0] * 100, s[:, 2], "o-", color=COL[1], lw=2, ms=6)
+    for c, _, e in s:
+        ax.annotate(f"{e:.2f}", (c * 100, e), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=8)
+    ax.set_xlabel("Probabilidad mensual Premium → Inactivo (%)"); ax.set_ylabel(r"$E_\pi[R]$ USD/mes")
+    ax.set_title("Sensibilidad del ingreso esperado a la baja de Premium")
+    _guardar(fig, ruta)
 
 
-def fig_campana(horizontes: np.ndarray, ganancias: np.ndarray) -> Figure:
-    """Ganancia neta vs horizonte (eje 20)."""
-    fig = Figure(figsize=(6.5, 4), dpi=100)
-    ax = fig.add_subplot(111)
-    ax.plot(horizontes, ganancias, "o-", lw=2, color="#1f6f5b")
-    ax.axhline(0, color="gray", ls="--")
-    ax.set_xlabel("Horizonte T (meses)")
-    ax.set_ylabel("Ganancia neta (USD)")
-    ax.set_title("Campaña de upgrade: ganancia vs horizonte")
-    ax.grid(True, alpha=0.3)
-    fig.tight_layout()
-    return fig
+def generar_todos(res, carpeta):
+    import os
+    os.makedirs(carpeta, exist_ok=True)
+    for nombre, f in [("01_evolucion", evolucion), ("02_iniciales", iniciales), ("03_lgn", lgn),
+                      ("04_tlc", tlc), ("05_montecarlo", monte_carlo), ("06_fda", fda),
+                      ("07_sensibilidad", sensibilidad)]:
+        f(res, os.path.join(carpeta, nombre + ".png"))

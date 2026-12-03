@@ -1,170 +1,82 @@
-"""
-variables.py — Variable aleatoria discreta R (ingreso) y conjunción temporal.
-Ejes 5–11 (PMF, esperanza, varianza, FDA, transformaciones, covarianza).
-"""
-
-from __future__ import annotations
-
-from typing import Dict, Optional, Tuple
-
+"""Variables aleatorias discretas, conjuntas, funciones y continuas (Ejes 1-10)."""
 import numpy as np
 
-from .markov import distribucion_estacionaria
+
+# ---------- Ejes 1-4: V.A. finita ----------
+def esperanza(valores, pmf):
+    return float(np.dot(valores, pmf))
 
 
-def pmf_ingreso(
-    pi: np.ndarray, ingresos: np.ndarray
-) -> Tuple[np.ndarray, np.ndarray]:
-    """
-    PMF de R bajo la distribución π: P(R=r_i)=π_i (eje 5–6).
-    Devuelve (valores, probabilidades) agregando si hay ingresos repetidos.
-    """
-    ingresos = np.asarray(ingresos, dtype=float).ravel()
-    pi = np.asarray(pi, dtype=float).ravel()
-    # Agrupar por valor de ingreso
-    vals = {}
-    for r, p in zip(ingresos, pi):
-        vals[float(r)] = vals.get(float(r), 0.0) + float(p)
-    orden = sorted(vals)
-    return np.array(orden), np.array([vals[v] for v in orden])
+def varianza(valores, pmf):
+    mu = esperanza(valores, pmf)
+    return float(np.dot((np.asarray(valores) - mu) ** 2, pmf))
 
 
-def esperanza_R(pi: np.ndarray, ingresos: np.ndarray) -> float:
-    """E[R] = ∑ r_i π_i (eje 7)."""
-    return float(np.asarray(pi, dtype=float) @ np.asarray(ingresos, dtype=float))
-
-
-def varianza_R(
-    pi: np.ndarray, ingresos: np.ndarray, por_atajo: bool = False
-) -> float:
-    """
-    Var(R) por definición E[(R−μ)²] o por atajo E[R²]−μ² (eje 8).
-    """
-    pi = np.asarray(pi, dtype=float).ravel()
-    r = np.asarray(ingresos, dtype=float).ravel()
-    mu = float(pi @ r)
-    if por_atajo:
-        return float(pi @ (r ** 2) - mu ** 2)
-    return float(pi @ ((r - mu) ** 2))
-
-
-def desviacion_R(pi: np.ndarray, ingresos: np.ndarray) -> float:
-    """σ = √Var(R) (eje 8)."""
-    return float(np.sqrt(max(varianza_R(pi, ingresos, por_atajo=True), 0.0)))
-
-
-def fda_discreta(
-    valores: np.ndarray, probs: np.ndarray
-) -> Tuple[np.ndarray, np.ndarray]:
-    """
-    FDA en escalera F(x)=P(R≤x) (eje 10).
-    Devuelve los puntos de salto (valores) y F en esos puntos.
-    """
-    valores = np.asarray(valores, dtype=float)
-    probs = np.asarray(probs, dtype=float)
+def fda_discreta(valores, pmf):
+    """F_X(x) = P(X <= x) en los puntos de salto (valores ordenados)."""
     orden = np.argsort(valores)
-    v = valores[orden]
-    F = np.cumsum(probs[orden])
-    return v, F
+    return np.asarray(valores)[orden], np.cumsum(np.asarray(pmf)[orden])
 
 
-def transformar_lineal(
-    a: float, b: float, mu: float, var: float
-) -> Tuple[float, float]:
-    """
-    Si Y = aR + b: E[Y]=aμ+b, Var(Y)=a²Var(R) (eje 9).
-    """
-    return float(a * mu + b), float((a ** 2) * var)
+def juego_justo(ganancias, pmf, costo):
+    """Ventaja esperada E[G] - costo. Justo si = 0."""
+    return esperanza(ganancias, pmf) - costo
 
 
-def conjunta_consecutiva(
-    P: np.ndarray, pi: Optional[np.ndarray] = None
-) -> np.ndarray:
-    """
-    Distribución conjunta P(X_t=i, X_{t+1}=j) = π_i P_ij en régimen (eje 11).
-    """
-    P = np.asarray(P, dtype=float)
-    if pi is None:
-        pi = distribucion_estacionaria(P)
-    pi = np.asarray(pi, dtype=float).ravel()
-    return np.outer(pi, np.ones(P.shape[1])) * P
+# ---------- Ejes 5-6: distribución conjunta ----------
+def conjunta_transicion(pi, P):
+    """p(i,j) = P(X_t=i, X_{t+1}=j) = pi_i P_ij."""
+    return np.asarray(pi)[:, None] * P
 
 
-def covarianza_consecutiva(
-    P: np.ndarray,
-    ingresos: np.ndarray,
-    pi: Optional[np.ndarray] = None,
-) -> float:
-    """
-    Cov(R_t, R_{t+1}) = ∑_{i,j} r_i r_j π_i P_ij − μ² (eje 11).
-    """
-    P = np.asarray(P, dtype=float)
-    r = np.asarray(ingresos, dtype=float).ravel()
-    if pi is None:
-        pi = distribucion_estacionaria(P)
-    pi = np.asarray(pi, dtype=float).ravel()
-    mu = float(pi @ r)
-    joint = conjunta_consecutiva(P, pi)
-    e_prod = float(np.sum(np.outer(r, r) * joint))
-    return e_prod - mu ** 2
+def marginales(J):
+    return J.sum(axis=1), J.sum(axis=0)
 
 
-def correlacion_consecutiva(
-    P: np.ndarray,
-    ingresos: np.ndarray,
-    pi: Optional[np.ndarray] = None,
-) -> float:
-    """ρ(R_t, R_{t+1}) = Cov / σ² (eje 11)."""
-    if pi is None:
-        pi = distribucion_estacionaria(P)
-    cov = covarianza_consecutiva(P, ingresos, pi)
-    var = varianza_R(pi, ingresos, por_atajo=True)
-    if var <= 0:
-        return 0.0
-    return float(cov / var)
+def covarianza(J, vx, vy):
+    px, py = marginales(J)
+    ex, ey = np.dot(vx, px), np.dot(vy, py)
+    exy = (np.outer(vx, vy) * J).sum()
+    return float(exy - ex * ey)
 
 
-def prueba_independencia_conjunta(
-    joint: np.ndarray, tol: float = 1e-9
-) -> Dict[str, float | bool]:
-    """
-    Compara la conjunta empírica/teórica con el producto de marginales (eje 4 y 11).
-    """
-    joint = np.asarray(joint, dtype=float)
-    row = joint.sum(axis=1)
-    col = joint.sum(axis=0)
-    indep = np.outer(row, col)
-    diff = float(np.max(np.abs(joint - indep)))
-    return {
-        "max_diff": diff,
-        "independientes": bool(diff <= tol),
-        "producto_marginales": indep,
-    }
+def son_independientes(J, tol=1e-9):
+    """Independencia <=> p(x,y) = p_X(x) p_Y(y) para todo (x,y)."""
+    px, py = marginales(J)
+    return bool(np.allclose(J, np.outer(px, py), atol=tol)), float(np.abs(J - np.outer(px, py)).max())
 
 
-def ejemplo_cov_cero_dependientes() -> Dict[str, object]:
-    """
-    Ejemplo clásico: X ∈ {-1,0,1} con P(-1)=P(1)=1/4, P(0)=1/2 y Y=X².
-    Cov(X,Y)=0 pero Y=g(X) (eje 4 y 11: covarianza cero ≠ independencia).
-    """
-    xs = np.array([-1.0, 0.0, 1.0])
-    ps = np.array([0.25, 0.5, 0.25])
-    ys = xs ** 2
-    ex = float(np.sum(xs * ps))
-    ey = float(np.sum(ys * ps))
-    exy = float(np.sum(xs * ys * ps))
-    cov = exy - ex * ey
-    # No son independientes: P(X=0,Y=1)=0 ≠ P(X=0)P(Y=1)
-    p_x0 = 0.5
-    p_y1 = float(np.sum(ps[ys == 1]))
-    return {
-        "mensaje": (
-            "Sea X∈{-1,0,1} con P(-1)=P(1)=1/4, P(0)=1/2 y Y=X². "
-            f"Entonces Cov(X,Y)={cov:.4f}=0, pero P(X=0,Y=1)=0 ≠ "
-            f"P(X=0)P(Y=1)={p_x0 * p_y1:.4f}: hay dependencia funcional."
-        ),
-        "covarianza": cov,
-        "E_X": ex,
-        "E_Y": ey,
-        "dependientes": True,
-    }
+def ejemplo_cov_cero_dependientes():
+    """D = cambio de nivel en {-1,0,1} equiprobable; Z = D^2 (indicador de cambio).
+    Cov(D,Z)=0 pero Z es función de D, por lo que NO son independientes."""
+    d = np.array([-1, 0, 1]); z = np.array([0, 1])
+    J = np.zeros((3, 2))
+    for i, di in enumerate(d):
+        J[i, int(di ** 2)] = 1 / 3
+    return J, d, z
+
+
+# ---------- Eje 7: funciones de una V.A. ----------
+def pmf_de_funcion(valores, pmf, g):
+    """PMF de Y = g(X): agrupa probabilidades con la misma imagen."""
+    ys = np.array([g(v) for v in valores])
+    soporte = np.unique(ys)
+    return soporte, np.array([np.asarray(pmf)[ys == y].sum() for y in soporte])
+
+
+# ---------- Ejes 9-10: continuas ----------
+def fda_exponencial(x, media):
+    x = np.asarray(x, dtype=float)
+    return np.where(x < 0, 0.0, 1 - np.exp(-x / media))
+
+
+def fda_empirica(muestra, x):
+    s = np.sort(muestra)
+    return np.searchsorted(s, x, side="right") / len(s)
+
+
+def ks_estadistico(muestra, fda_teorica):
+    """Estadístico de Kolmogorov-Smirnov D_n = sup |F_n(x) - F(x)|."""
+    s = np.sort(muestra); n = len(s)
+    F = fda_teorica(s)
+    return float(max(np.max(np.arange(1, n + 1) / n - F), np.max(F - np.arange(0, n) / n)))
