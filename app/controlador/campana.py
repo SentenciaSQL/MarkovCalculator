@@ -20,11 +20,14 @@ class ControladorCampana:
     def calcular(self) -> None:
         try:
             costo, fila, hmax = self.vista.leer_params()
+        except ValueError:
+            return  # tipando (debounce)
+        try:
             res = svc.analizar(self.estado.P, self.estado.ingresos, fila, costo, hmax)
             self.estado.costo_campana = res["costo"]
             self.estado.fila_campana = res["fila"]
             self.vista.mostrar(res)
-        except ValueError as exc:
-            messagebox.showerror("Campaña", f"Datos inválidos: {exc}")
+        except ValueError:
+            return
         except Exception as exc:
             messagebox.showerror("Campaña", str(exc))

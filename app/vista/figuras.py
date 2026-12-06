@@ -14,23 +14,44 @@ COL = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
 TINTA, TINTA2 = "#1f2430", "#5b6170"
 
 
-def fig_evolucion(traj: np.ndarray, pi: np.ndarray, estados: Sequence[str]) -> Figure:
+def fig_evolucion(
+    traj: np.ndarray,
+    pi: np.ndarray,
+    estados: Sequence[str],
+    *,
+    t_marca: Optional[int] = None,
+    pi_t: Optional[np.ndarray] = None,
+) -> Figure:
     fig = Figure(figsize=(7, 3.6), dpi=100)
     ax = fig.add_subplot(111)
-    t = np.arange(len(traj))
+    xs = np.arange(len(traj))
     for k, nombre in enumerate(estados):
-        ax.plot(t, traj[:, k], color=COL[k], lw=2, label=f"{nombre} (π={pi[k]:.3f})")
+        if pi_t is not None:
+            lab = f"{nombre} (π(t)={float(pi_t[k]):.3f})"
+        else:
+            lab = f"{nombre} (π∞={pi[k]:.3f})"
+        ax.plot(xs, traj[:, k], color=COL[k], lw=2, label=lab)
         ax.axhline(pi[k], color=COL[k], lw=1, ls=":")
+    if t_marca is not None and 0 <= t_marca < len(traj):
+        ax.axvline(t_marca, color=TINTA, lw=1.4, ls="--", alpha=0.85, label=f"t={t_marca}")
+        for k in range(len(estados)):
+            ax.plot(t_marca, traj[t_marca, k], "o", color=COL[k], ms=5, zorder=5)
     ax.set_xlabel("Mes t")
     ax.set_ylabel(r"$\pi_i^{(t)}$")
-    ax.set_title(r"Evolución de $\pi^{(t)}=\pi^{(0)}P^t$")
+    ax.set_title(r"Evolución de $\pi^{(t)}=\pi^{(0)}P^t$ (dinámica)")
     ax.legend(ncol=2, fontsize=8)
     ax.grid(True, alpha=0.3)
     fig.tight_layout()
     return fig
 
 
-def fig_iniciales(iniciales: Mapping[str, np.ndarray], pi: np.ndarray, estados: Sequence[str]) -> Figure:
+def fig_iniciales(
+    iniciales: Mapping[str, np.ndarray],
+    pi: np.ndarray,
+    estados: Sequence[str],
+    *,
+    t_marca: Optional[int] = None,
+) -> Figure:
     fig = Figure(figsize=(10, 3.2), dpi=100)
     axs = fig.subplots(1, len(iniciales), sharey=True)
     if len(iniciales) == 1:
@@ -38,11 +59,17 @@ def fig_iniciales(iniciales: Mapping[str, np.ndarray], pi: np.ndarray, estados: 
     for ax, (nombre, tr) in zip(axs, iniciales.items()):
         for k in range(tr.shape[1]):
             ax.plot(tr[:, k], color=COL[k], lw=2)
+            ax.axhline(pi[k], color=COL[k], lw=0.8, ls=":", alpha=0.7)
+        if t_marca is not None and 0 <= t_marca < len(tr):
+            ax.axvline(t_marca, color=TINTA, lw=1.2, ls="--", alpha=0.8)
         ax.set_title(nombre, loc="left", fontsize=9)
         ax.set_xlabel("Mes t")
         ax.grid(True, alpha=0.3)
     axs[0].set_ylabel("Probabilidad")
-    fig.suptitle("Distinto inicio, mismo destino π", fontweight="bold", color=TINTA)
+    titulo = "Distinto inicio, mismo destino π"
+    if t_marca is not None:
+        titulo += f" · marca t={t_marca}"
+    fig.suptitle(titulo, fontweight="bold", color=TINTA)
     fig.tight_layout()
     return fig
 
@@ -125,15 +152,27 @@ def fig_mc_barras(freq: np.ndarray, pi_t: np.ndarray, estados: Sequence[str]) ->
     return fig
 
 
-def fig_error_loglog(mc: np.ndarray) -> Figure:
+def fig_error_loglog(mc: np.ndarray, *, n_actual: Optional[int] = None) -> Figure:
     fig = Figure(figsize=(6, 3.4), dpi=100)
     ax = fig.add_subplot(111)
     ax.loglog(mc[:, 0], mc[:, 1], "o-", color=COL[0], lw=2, label="Error L1 medio")
     ref = mc[0, 1] * np.sqrt(mc[0, 0] / mc[:, 0])
     ax.loglog(mc[:, 0], ref, "--", color=TINTA2, lw=1.2, label=r"∝ 1/√N")
+    if n_actual is not None:
+        # marca el N actual (interpola error en log-log si no coincide)
+        Ns = mc[:, 0]
+        idx = int(np.argmin(np.abs(Ns - n_actual)))
+        ax.loglog(
+            [n_actual],
+            [mc[idx, 1] * np.sqrt(Ns[idx] / max(n_actual, 1))],
+            "D",
+            color=COL[1],
+            ms=8,
+            label=f"N actual={n_actual}",
+        )
     ax.set_xlabel("N clientes")
     ax.set_ylabel(r"$\|\hat\pi-\pi\|_1$")
-    ax.set_title("Convergencia Monte Carlo")
+    ax.set_title("Convergencia Monte Carlo (dinámica)")
     ax.legend(fontsize=8)
     ax.grid(True, which="both", alpha=0.3)
     fig.tight_layout()
@@ -171,14 +210,25 @@ def fig_tlc(medias: np.ndarray, mu: float, sd: float, n: int) -> Figure:
     return fig
 
 
-def fig_campana(hs: np.ndarray, gs: np.ndarray) -> Figure:
+def fig_campana(
+    hs: np.ndarray,
+    gs: np.ndarray,
+    *,
+    h_marca: Optional[int] = None,
+) -> Figure:
     fig = Figure(figsize=(6.5, 3.6), dpi=100)
     ax = fig.add_subplot(111)
     ax.plot(hs, gs, "o-", color="#1baf7a", lw=2)
     ax.axhline(0, color="gray", ls="--")
+    if h_marca is not None:
+        ax.axvline(h_marca, color=COL[1], ls="--", lw=1.3, alpha=0.85, label=f"h={h_marca}")
+        # punto en la curva más cercano
+        idx = int(np.argmin(np.abs(np.asarray(hs) - h_marca)))
+        ax.plot(hs[idx], gs[idx], "D", color=COL[1], ms=7)
+        ax.legend(fontsize=8)
     ax.set_xlabel("Horizonte T (meses)")
     ax.set_ylabel("Ganancia neta (USD)")
-    ax.set_title("Campaña de upgrade")
+    ax.set_title("Campaña de upgrade (dinámica)")
     ax.grid(True, alpha=0.3)
     fig.tight_layout()
     return fig

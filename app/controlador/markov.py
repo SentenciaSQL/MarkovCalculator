@@ -21,7 +21,8 @@ class ControladorMarkov:
         try:
             t = self.vista.leer_t()
         except ValueError:
-            messagebox.showerror("Markov", "t entero ≥ 0.")
+            return  # tipando (debounce)
+        if t < 0:
             return
         try:
             res = svc.analizar(self.estado.P, self.estado.pi0, t, self.estado.estados)

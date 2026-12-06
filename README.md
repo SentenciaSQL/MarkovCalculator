@@ -135,6 +135,11 @@ En Windows use `;` como separador de `--add-data`.
 Cada pestaña tiene panel **Paso a paso**, export **PNG** y **CSV**.  
 Las simulaciones largas usan `threading` para no congelar la ventana.
 
+**Gráficas dinámicas:** al cambiar `t`, `T`, `N`, sliders (`n`, horizonte), `a`/`b` o
+la matriz (vía **Aplicar**), las figuras se recalculan solos (debounce). Los
+marcadores visuales (línea en `t`, tamaño de nodos ∝ π(t), grosor ∝ P_ij, N
+actual, horizonte de campaña) reflejan el parámetro vigente.
+
 ## Exportaciones
 
 En **1. Configuración** (y también en **5. Monte Carlo**) hay tres salidas:

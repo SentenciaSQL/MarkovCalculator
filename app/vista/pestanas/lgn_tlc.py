@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import Callable, Optional
 
+from app.vista.debounce import Debouncer
 from app.vista.figuras import fig_lgn, fig_tlc
 from app.vista.widgets import PanelGrafica, escribir_paso, exportar_csv, panel_paso_a_paso
 
@@ -15,16 +16,19 @@ class VistaLGNTLC(ttk.Frame):
         super().__init__(master, **kwargs)
         self._on_calcular: Optional[Callable] = None
         self._csv = []
+        self._debouncer: Optional[Debouncer] = None
         self._construir()
 
     def set_callbacks(self, *, calcular) -> None:
         self._on_calcular = calcular
+        self._debouncer = Debouncer(self, calcular, delay_ms=400)
 
     def _construir(self) -> None:
         top = ttk.Frame(self)
         top.pack(fill=tk.X, padx=8, pady=6)
         ttk.Label(top, text="T trayectoria:").pack(side=tk.LEFT)
         self.var_T = tk.StringVar(value="5000")
+        self.var_T.trace_add("write", lambda *_: self._debouncer and self._debouncer.trigger())
         ttk.Entry(top, textvariable=self.var_T, width=8).pack(side=tk.LEFT, padx=4)
         ttk.Label(top, text="n (TLC):").pack(side=tk.LEFT, padx=(8, 0))
         self.var_n = tk.IntVar(value=30)
@@ -51,6 +55,8 @@ class VistaLGNTLC(ttk.Frame):
         self.var_n.set(n)
         if hasattr(self, "lbl_n"):
             self.lbl_n.configure(text=f"n={n}")
+        if self._debouncer:
+            self._debouncer.trigger()
 
     def leer_params(self) -> tuple[int, int]:
         return int(self.var_T.get()), int(self.var_n.get())
