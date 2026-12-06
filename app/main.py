@@ -3,11 +3,23 @@ main.py — Punto de entrada (MVC).
 
 Uso:
     python -m app.main
+
+Empaquetado (PyInstaller --onefile): un solo MarkovStreaming.exe en dist/,
+sin carpeta _internal junto al ejecutable.
 """
 
 from __future__ import annotations
 
 import sys
+
+
+def _preparar_entorno_empaquetado() -> None:
+    """sys.path con _MEIPASS cuando corre el .exe one-file de PyInstaller."""
+    if not getattr(sys, "frozen", False):
+        return
+    base = getattr(sys, "_MEIPASS", None)
+    if base and base not in sys.path:
+        sys.path.insert(0, base)
 
 
 def crear_ventana():
@@ -18,6 +30,8 @@ def crear_ventana():
 
 
 def main() -> int:
+    _preparar_entorno_empaquetado()
+
     try:
         import matplotlib
 

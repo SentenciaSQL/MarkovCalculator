@@ -35,7 +35,7 @@ app/                       # Interfaz de escritorio (MVC)
   controlador/             # Eventos → modelo → vista (hilos si hace falta)
 tests/                     # Propiedades, ejes, GUI, megastat, informe, grafo…
 docs/                      # Cuaderno, guía didáctica y enunciado PDF
-scripts/                   # run_windows.bat / run_unix.sh
+scripts/                   # run_windows.bat / run_unix.sh / build_windows.bat
 ```
 
 ### Capas MVC
@@ -114,14 +114,26 @@ marcadores de gráficas.
 
 ## Empaquetar .exe (PyInstaller)
 
-```bash
-pip install pyinstaller
-pyinstaller --noconfirm --windowed --name MarkovStreaming \
-  --add-data "markov_streaming:markov_streaming" \
-  app/main.py
+Un solo ejecutable (`--onefile`): no genera la carpeta `_internal` junto al
+`.exe`. En Windows:
+
+```bat
+scripts\build_windows.bat
 ```
 
-En Windows use `;` como separador de `--add-data`.
+O a mano desde la raíz del repo:
+
+```bat
+pip install pyinstaller
+pyinstaller --noconfirm --windowed --onefile --name MarkovStreaming ^
+  --add-data "markov_streaming;markov_streaming" ^
+  --hidden-import=app ^
+  --collect-submodules=app ^
+  app\main.py
+```
+
+El resultado queda en `dist\MarkovStreaming.exe`. En Linux/macOS el
+separador de `--add-data` es `:` en lugar de `;`.
 
 ## Pestañas de la app
 
