@@ -39,6 +39,15 @@ class PanelGrafica(tk.Frame):
         self._toolbar.pack(side=tk.TOP, fill=tk.X)
         self._canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
+    def redibujar(self) -> None:
+        """Repinta la figura actual sin destruir el canvas (para animaciones)."""
+        if self._canvas is not None:
+            self._canvas.draw_idle()
+
+    @property
+    def figura(self) -> Optional[Figure]:
+        return self._fig
+
     def limpiar(self) -> None:
         if self._toolbar is not None:
             self._toolbar.destroy()
