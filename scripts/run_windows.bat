@@ -43,7 +43,7 @@ REM reportlab es necesario solo para el PDF; se intenta instalar si falta
 %PYEXE% -c "import reportlab" >nul 2>&1
 if errorlevel 1 (
   echo Instalando reportlab ^(informe ejecutivo PDF^)...
-  %PYEXE% -m pip install "reportlab>=4.0"
+  %PYEXE% -m pip install "reportlab>=4.0,<5.1.1" "pillow>=9,<13"
 )
 
 echo.
