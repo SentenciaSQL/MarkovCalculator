@@ -55,14 +55,29 @@ El núcleo reutiliza las funciones del cuaderno (`matmul`/`matpow`,
 
 ## Instalación
 
+### Windows (recomendado)
+
+1. Instale [Python 3.10+](https://www.python.org/downloads/) y marque  
+   **Add python.exe to PATH** y **tcl/tk and IDLE**.
+2. En la carpeta del repo, doble clic en `scripts\run_windows.bat`  
+   (instala dependencias si faltan y abre la GUI).
+
+Desde CMD / PowerShell:
+
+```bat
+cd ruta\a\MarkovCalculator
+py -3 -m pip install -r requirements.txt
+py -3 -m app.main
+```
+
+### macOS / Linux
+
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux:
 source .venv/bin/activate
-
 pip install -r requirements.txt
 # Linux (obligatorio para la GUI): sudo apt-get install python3-tk
+python -m app.main
 ```
 
 Tras actualizar el repo, vuelva a ejecutar `pip install -r requirements.txt`
@@ -79,7 +94,7 @@ python -m app
 
 Accesos directos:
 
-- Windows: doble clic en `scripts/run_windows.bat`
+- **Windows:** doble clic en `scripts\run_windows.bat` (usa `py -3` si está disponible)
 - macOS/Linux: `bash scripts/run_unix.sh`
 
 CLI del paquete (igual que en el Colab):
