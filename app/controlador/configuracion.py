@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import threading
 from tkinter import filedialog, messagebox
 
 from app.modelo.estado import EstadoApp
+from app.modelo.servicios.exportacion import exportar_datos_simulacion
+from app.modelo.servicios.informe import generar_informe_ejecutivo
 from app.modelo.servicios.megastat import generar_megastat
+from app.modelo.servicios.simulaciones import ejecutar_simulaciones
 from app.modelo.validacion import normalizar_filas, validar_matriz_transicion, validar_vector_probabilidad
 from app.vista.pestanas.configuracion import VistaConfiguracion
 
@@ -14,15 +18,31 @@ class ControladorConfiguracion:
     def __init__(self, estado: EstadoApp, vista: VistaConfiguracion):
         self.estado = estado
         self.vista = vista
+        self._busy_export = False
         vista.set_callbacks(
             validar=self.validar,
             normalizar=self.normalizar,
             restaurar=self.restaurar,
             aplicar=self.aplicar,
             megastat=self.exportar_megastat,
+            informe=self.exportar_informe,
+            datos=self.exportar_datos,
         )
         vista.cargar(estado.P, estado.ingresos, estado.pi0, estado.semilla, estado.N)
         estado.suscribir(lambda e: vista.cargar(e.P, e.ingresos, e.pi0, e.semilla, e.N))
+
+    def _kwargs_simulacion(self) -> dict:
+        return dict(
+            P=self.estado.P,
+            ingresos=self.estado.ingresos,
+            pi0=self.estado.pi0,
+            estados=self.estado.estados,
+            semilla=self.estado.semilla,
+            N=self.estado.N,
+            T=24,
+            costo_campana=self.estado.costo_campana,
+            fila_campana=self.estado.fila_campana,
+        )
 
     def validar(self) -> bool:
         try:
@@ -118,3 +138,98 @@ class ControladorConfiguracion:
             messagebox.showinfo("MegaStat", f"Excel guardado en:\n{ruta}")
         except Exception as exc:
             messagebox.showerror("MegaStat", f"No se pudo generar el Excel:\n{exc}")
+
+    def exportar_datos(self) -> None:
+        """Corre simulaciones y exporta tablas a Excel."""
+        if self._busy_export:
+            messagebox.showinfo("Exportar", "Ya hay una exportación en curso.")
+            return
+        ruta = filedialog.asksaveasfilename(
+            title="Exportar datos de simulación (Excel)",
+            defaultextension=".xlsx",
+            initialfile="Datos_Simulacion_Markov.xlsx",
+            filetypes=[("Excel", "*.xlsx"), ("Todos", "*.*")],
+        )
+        if not ruta:
+            return
+        self._busy_export = True
+        self.vista.mostrar_paso("Simulando y exportando datos…\nEsto puede tardar unos segundos.")
+        kwargs = self._kwargs_simulacion()
+
+        def trabajo():
+            try:
+                res = ejecutar_simulaciones(**kwargs)
+                exportar_datos_simulacion(ruta, resultado=res)
+                resumen = "\n".join(res.resumen_ejecutivo())
+                self.vista.after(
+                    0,
+                    lambda: (
+                        self.vista.mostrar_paso(
+                            "Exportación de datos de simulación\n\n"
+                            f"Archivo: {ruta}\n\n{resumen}\n\n"
+                            "Hojas: Resumen, KPIs, Frecuencias, Error_vs_N, PMF_FDA, "
+                            "Campana, Muestra_R, Trayectoria."
+                        ),
+                        messagebox.showinfo("Datos", f"Excel de simulación guardado en:\n{ruta}"),
+                    ),
+                )
+            except Exception as exc:
+                self.vista.after(
+                    0,
+                    lambda: messagebox.showerror(
+                        "Datos", f"No se pudo exportar la simulación:\n{exc}"
+                    ),
+                )
+            finally:
+                self.vista.after(0, lambda: setattr(self, "_busy_export", False))
+
+        threading.Thread(target=trabajo, daemon=True).start()
+
+    def exportar_informe(self) -> None:
+        """Corre simulaciones y genera el informe ejecutivo PDF."""
+        if self._busy_export:
+            messagebox.showinfo("Exportar", "Ya hay una exportación en curso.")
+            return
+        ruta = filedialog.asksaveasfilename(
+            title="Exportar informe ejecutivo (PDF)",
+            defaultextension=".pdf",
+            initialfile="Informe_Ejecutivo_Markov_Streaming.pdf",
+            filetypes=[("PDF", "*.pdf"), ("Todos", "*.*")],
+        )
+        if not ruta:
+            return
+        self._busy_export = True
+        self.vista.mostrar_paso(
+            "Generando informe ejecutivo (PDF)…\n"
+            "Incluye simulaciones Monte Carlo, KPIs y gráficas."
+        )
+        kwargs = self._kwargs_simulacion()
+
+        def trabajo():
+            try:
+                res = ejecutar_simulaciones(**kwargs)
+                generar_informe_ejecutivo(ruta, resultado=res)
+                resumen = "\n".join(res.resumen_ejecutivo())
+                self.vista.after(
+                    0,
+                    lambda: (
+                        self.vista.mostrar_paso(
+                            "Informe ejecutivo PDF\n\n"
+                            f"Archivo: {ruta}\n\n{resumen}\n\n"
+                            "Secciones: resumen, parámetros, Monte Carlo, "
+                            "visualizaciones, campaña y notas metodológicas."
+                        ),
+                        messagebox.showinfo("Informe", f"PDF guardado en:\n{ruta}"),
+                    ),
+                )
+            except Exception as exc:
+                self.vista.after(
+                    0,
+                    lambda: messagebox.showerror(
+                        "Informe", f"No se pudo generar el PDF:\n{exc}"
+                    ),
+                )
+            finally:
+                self.vista.after(0, lambda: setattr(self, "_busy_export", False))
+
+        threading.Thread(target=trabajo, daemon=True).start()

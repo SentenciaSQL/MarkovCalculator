@@ -1,12 +1,15 @@
-"""Controlador Monte Carlo (con hilo)."""
+"""Controlador Monte Carlo (con hilo) + exportación de datos/informe."""
 
 from __future__ import annotations
 
 import threading
-from tkinter import messagebox
+from tkinter import filedialog, messagebox
 
 from app.modelo.estado import EstadoApp
 from app.modelo.servicios import montecarlo as svc
+from app.modelo.servicios.exportacion import exportar_datos_simulacion
+from app.modelo.servicios.informe import generar_informe_ejecutivo
+from app.modelo.servicios.simulaciones import ejecutar_simulaciones
 from app.vista.pestanas.montecarlo import VistaMonteCarlo
 
 
@@ -15,7 +18,11 @@ class ControladorMonteCarlo:
         self.estado = estado
         self.vista = vista
         self._busy = False
-        vista.set_callbacks(simular=self.simular)
+        vista.set_callbacks(
+            simular=self.simular,
+            datos=self.exportar_datos,
+            informe=self.exportar_informe,
+        )
         estado.suscribir(lambda _e: self.simular())
         vista.after(160, self.simular)
 
@@ -38,6 +45,99 @@ class ControladorMonteCarlo:
                 self.vista.after(0, lambda: self.vista.mostrar(res))
             except Exception as exc:
                 self.vista.after(0, lambda: messagebox.showerror("Monte Carlo", str(exc)))
+            finally:
+                self.vista.after(0, lambda: setattr(self, "_busy", False))
+
+        threading.Thread(target=trabajo, daemon=True).start()
+
+    def _params_export(self) -> dict | None:
+        try:
+            T, N = self.vista.leer_params()
+        except ValueError:
+            messagebox.showerror("Exportar", "T≥1 y N≥50.")
+            return None
+        if T < 1 or N < 50:
+            messagebox.showerror("Exportar", "T≥1 y N≥50.")
+            return None
+        return dict(
+            P=self.estado.P.copy(),
+            ingresos=self.estado.ingresos.copy(),
+            pi0=self.estado.pi0.copy(),
+            estados=list(self.estado.estados),
+            semilla=self.estado.semilla,
+            N=N,
+            T=T,
+            costo_campana=self.estado.costo_campana,
+            fila_campana=self.estado.fila_campana.copy(),
+        )
+
+    def exportar_datos(self) -> None:
+        if self._busy:
+            messagebox.showinfo("Exportar", "Espere a que termine la simulación actual.")
+            return
+        kwargs = self._params_export()
+        if kwargs is None:
+            return
+        ruta = filedialog.asksaveasfilename(
+            title="Exportar datos de simulación (Excel)",
+            defaultextension=".xlsx",
+            initialfile="Datos_Simulacion_Markov.xlsx",
+            filetypes=[("Excel", "*.xlsx"), ("Todos", "*.*")],
+        )
+        if not ruta:
+            return
+        self._busy = True
+        self.vista.set_busy(True)
+
+        def trabajo():
+            try:
+                res = ejecutar_simulaciones(**kwargs)
+                exportar_datos_simulacion(ruta, resultado=res)
+                self.vista.after(
+                    0,
+                    lambda: messagebox.showinfo("Datos", f"Excel guardado en:\n{ruta}"),
+                )
+            except Exception as exc:
+                self.vista.after(
+                    0,
+                    lambda: messagebox.showerror("Datos", f"No se pudo exportar:\n{exc}"),
+                )
+            finally:
+                self.vista.after(0, lambda: setattr(self, "_busy", False))
+
+        threading.Thread(target=trabajo, daemon=True).start()
+
+    def exportar_informe(self) -> None:
+        if self._busy:
+            messagebox.showinfo("Exportar", "Espere a que termine la simulación actual.")
+            return
+        kwargs = self._params_export()
+        if kwargs is None:
+            return
+        ruta = filedialog.asksaveasfilename(
+            title="Exportar informe ejecutivo (PDF)",
+            defaultextension=".pdf",
+            initialfile="Informe_Ejecutivo_Markov_Streaming.pdf",
+            filetypes=[("PDF", "*.pdf"), ("Todos", "*.*")],
+        )
+        if not ruta:
+            return
+        self._busy = True
+        self.vista.set_busy(True)
+
+        def trabajo():
+            try:
+                res = ejecutar_simulaciones(**kwargs)
+                generar_informe_ejecutivo(ruta, resultado=res)
+                self.vista.after(
+                    0,
+                    lambda: messagebox.showinfo("Informe", f"PDF guardado en:\n{ruta}"),
+                )
+            except Exception as exc:
+                self.vista.after(
+                    0,
+                    lambda: messagebox.showerror("Informe", f"No se pudo generar el PDF:\n{exc}"),
+                )
             finally:
                 self.vista.after(0, lambda: setattr(self, "_busy", False))
 

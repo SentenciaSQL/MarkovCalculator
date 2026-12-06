@@ -24,14 +24,28 @@ class VistaConfiguracion(ttk.Frame):
         self._on_restaurar: Optional[Callable] = None
         self._on_aplicar: Optional[Callable] = None
         self._on_megastat: Optional[Callable] = None
+        self._on_informe: Optional[Callable] = None
+        self._on_datos: Optional[Callable] = None
         self._construir()
 
-    def set_callbacks(self, *, validar, normalizar, restaurar, aplicar, megastat=None) -> None:
+    def set_callbacks(
+        self,
+        *,
+        validar,
+        normalizar,
+        restaurar,
+        aplicar,
+        megastat=None,
+        informe=None,
+        datos=None,
+    ) -> None:
         self._on_validar = validar
         self._on_normalizar = normalizar
         self._on_restaurar = restaurar
         self._on_aplicar = aplicar
         self._on_megastat = megastat
+        self._on_informe = informe
+        self._on_datos = datos
 
     def _construir(self) -> None:
         izq = ttk.Frame(self)
@@ -88,10 +102,24 @@ class VistaConfiguracion(ttk.Frame):
         ttk.Button(
             botones, text="Aplicar y recalcular", command=lambda: self._on_aplicar and self._on_aplicar()
         ).pack(side=tk.LEFT, padx=4)
+
+        export = ttk.Frame(izq)
+        export.pack(fill=tk.X, pady=4)
+        ttk.Label(export, text="Exportar:", font=("Segoe UI", 10, "bold")).pack(side=tk.LEFT, padx=(0, 6))
         ttk.Button(
-            botones,
-            text="Exportar MegaStat (Excel)",
+            export,
+            text="MegaStat (Excel)",
             command=lambda: self._on_megastat and self._on_megastat(),
+        ).pack(side=tk.LEFT, padx=4)
+        ttk.Button(
+            export,
+            text="Datos simulación (Excel)",
+            command=lambda: self._on_datos and self._on_datos(),
+        ).pack(side=tk.LEFT, padx=4)
+        ttk.Button(
+            export,
+            text="Informe ejecutivo (PDF)",
+            command=lambda: self._on_informe and self._on_informe(),
         ).pack(side=tk.LEFT, padx=4)
 
         der = ttk.Frame(self)
@@ -103,7 +131,12 @@ class VistaConfiguracion(ttk.Frame):
             self.txt_paso,
             "Ejes 14–17 · Vectores, matrices y matrices estocásticas\n\n"
             "P_ij ≥ 0 y cada fila suma 1.  π(0)_i ≥ 0 y ∑ π_i = 1.\n"
-            "«Aplicar y recalcular» propaga los cambios a todas las pestañas.\n\n" + ejes,
+            "«Aplicar y recalcular» propaga los cambios a todas las pestañas.\n\n"
+            "Exportar:\n"
+            "· MegaStat (Excel) — reporte estadístico clásico\n"
+            "· Datos simulación (Excel) — tablas MC, KPIs, trayectoria\n"
+            "· Informe ejecutivo (PDF) — documento estilizado con gráficas\n\n"
+            + ejes,
         )
 
     def leer_matriz(self) -> np.ndarray:
