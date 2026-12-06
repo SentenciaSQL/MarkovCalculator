@@ -7,10 +7,33 @@ from tkinter import filedialog, messagebox
 
 from app.modelo.estado import EstadoApp
 from app.modelo.servicios import montecarlo as svc
-from app.modelo.servicios.exportacion import exportar_datos_simulacion
-from app.modelo.servicios.informe import generar_informe_ejecutivo
-from app.modelo.servicios.simulaciones import ejecutar_simulaciones
 from app.vista.pestanas.montecarlo import VistaMonteCarlo
+
+
+def _deps_informe():
+    try:
+        from app.modelo.servicios.informe import generar_informe_ejecutivo
+        from app.modelo.servicios.simulaciones import ejecutar_simulaciones
+    except ModuleNotFoundError as exc:
+        raise ModuleNotFoundError(
+            "Falta una dependencia para el informe PDF. "
+            "Instale con: pip install -r requirements.txt\n"
+            f"Detalle: {exc}"
+        ) from exc
+    return ejecutar_simulaciones, generar_informe_ejecutivo
+
+
+def _deps_datos():
+    try:
+        from app.modelo.servicios.exportacion import exportar_datos_simulacion
+        from app.modelo.servicios.simulaciones import ejecutar_simulaciones
+    except ModuleNotFoundError as exc:
+        raise ModuleNotFoundError(
+            "Falta una dependencia para exportar datos. "
+            "Instale con: pip install -r requirements.txt\n"
+            f"Detalle: {exc}"
+        ) from exc
+    return ejecutar_simulaciones, exportar_datos_simulacion
 
 
 class ControladorMonteCarlo:
@@ -75,6 +98,11 @@ class ControladorMonteCarlo:
         if self._busy:
             messagebox.showinfo("Exportar", "Espere a que termine la simulación actual.")
             return
+        try:
+            ejecutar_simulaciones, exportar_datos_simulacion = _deps_datos()
+        except ModuleNotFoundError as exc:
+            messagebox.showerror("Datos", str(exc))
+            return
         kwargs = self._params_export()
         if kwargs is None:
             return
@@ -110,6 +138,11 @@ class ControladorMonteCarlo:
     def exportar_informe(self) -> None:
         if self._busy:
             messagebox.showinfo("Exportar", "Espere a que termine la simulación actual.")
+            return
+        try:
+            ejecutar_simulaciones, generar_informe_ejecutivo = _deps_informe()
+        except ModuleNotFoundError as exc:
+            messagebox.showerror("Informe", str(exc))
             return
         kwargs = self._params_export()
         if kwargs is None:

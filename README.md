@@ -62,8 +62,12 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt
-# Linux: sudo apt-get install python3-tk
+# Linux (obligatorio para la GUI): sudo apt-get install python3-tk
 ```
+
+Tras actualizar el repo, vuelva a ejecutar `pip install -r requirements.txt`
+(incluye `reportlab` para el informe ejecutivo PDF). La app arranca aunque
+falte `reportlab`; solo fallará al pulsar «Informe ejecutivo (PDF)».
 
 ## Ejecutar
 

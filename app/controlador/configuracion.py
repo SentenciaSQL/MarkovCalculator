@@ -6,12 +6,37 @@ import threading
 from tkinter import filedialog, messagebox
 
 from app.modelo.estado import EstadoApp
-from app.modelo.servicios.exportacion import exportar_datos_simulacion
-from app.modelo.servicios.informe import generar_informe_ejecutivo
 from app.modelo.servicios.megastat import generar_megastat
-from app.modelo.servicios.simulaciones import ejecutar_simulaciones
 from app.modelo.validacion import normalizar_filas, validar_matriz_transicion, validar_vector_probabilidad
 from app.vista.pestanas.configuracion import VistaConfiguracion
+
+
+def _deps_informe():
+    """Import diferido: reportlab solo se exige al exportar el PDF."""
+    try:
+        from app.modelo.servicios.informe import generar_informe_ejecutivo
+        from app.modelo.servicios.simulaciones import ejecutar_simulaciones
+    except ModuleNotFoundError as exc:
+        raise ModuleNotFoundError(
+            "Falta una dependencia para el informe PDF. "
+            "Instale con: pip install -r requirements.txt\n"
+            f"Detalle: {exc}"
+        ) from exc
+    return ejecutar_simulaciones, generar_informe_ejecutivo
+
+
+def _deps_datos():
+    """Import diferido de la suite de simulación / Excel."""
+    try:
+        from app.modelo.servicios.exportacion import exportar_datos_simulacion
+        from app.modelo.servicios.simulaciones import ejecutar_simulaciones
+    except ModuleNotFoundError as exc:
+        raise ModuleNotFoundError(
+            "Falta una dependencia para exportar datos. "
+            "Instale con: pip install -r requirements.txt\n"
+            f"Detalle: {exc}"
+        ) from exc
+    return ejecutar_simulaciones, exportar_datos_simulacion
 
 
 class ControladorConfiguracion:
@@ -144,6 +169,11 @@ class ControladorConfiguracion:
         if self._busy_export:
             messagebox.showinfo("Exportar", "Ya hay una exportación en curso.")
             return
+        try:
+            ejecutar_simulaciones, exportar_datos_simulacion = _deps_datos()
+        except ModuleNotFoundError as exc:
+            messagebox.showerror("Datos", str(exc))
+            return
         ruta = filedialog.asksaveasfilename(
             title="Exportar datos de simulación (Excel)",
             defaultextension=".xlsx",
@@ -189,6 +219,11 @@ class ControladorConfiguracion:
         """Corre simulaciones y genera el informe ejecutivo PDF."""
         if self._busy_export:
             messagebox.showinfo("Exportar", "Ya hay una exportación en curso.")
+            return
+        try:
+            ejecutar_simulaciones, generar_informe_ejecutivo = _deps_informe()
+        except ModuleNotFoundError as exc:
+            messagebox.showerror("Informe", str(exc))
             return
         ruta = filedialog.asksaveasfilename(
             title="Exportar informe ejecutivo (PDF)",
