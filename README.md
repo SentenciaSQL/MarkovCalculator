@@ -107,7 +107,7 @@ En Windows use `;` como separador de `--add-data`.
 
 1. Configuración — P 4×4, ingresos, π(0), semilla, N; Validar / Normalizar / Restaurar  
 2. Calculadora Markov — P^t, π(t), regularidad, π, \|λ₂\|, mezcla, retornos  
-3. Variables discretas — PMF, E/Var, Y=aR+b, conjunta, ρ, Cov=0≠indep  
+3. Variables discretas — PMF, E/Var, Y=aR+b, conjunta, ρ; pestaña **Eje 8 · Geométrica** (meses seguidos en un plan, T~Geom)  
 4. Variable continua — H ~ Exp por plan (activos), FDA, KS  
 5. Monte Carlo — cohorte N×T y error ∝ 1/√N  
 6. LGN y TLC — trayectoria eriódica + histograma de medias  

@@ -182,3 +182,21 @@ def fig_campana(hs: np.ndarray, gs: np.ndarray) -> Figure:
     ax.grid(True, alpha=0.3)
     fig.tight_layout()
     return fig
+
+
+def fig_geometrica(k: np.ndarray, pmf_teo: np.ndarray, pmf_emp: np.ndarray, nombre: str) -> Figure:
+    """PMF geométrica teórica vs empírica (Eje 8)."""
+    k = np.asarray(k, dtype=float)
+    fig = Figure(figsize=(6.5, 3.6), dpi=100)
+    ax = fig.add_subplot(111)
+    w = 0.35
+    ax.bar(k - w / 2, pmf_teo, w, label="Teórica Geom(p)", color=COL[0])
+    ax.bar(k + w / 2, pmf_emp, w, label="Simulada", color=COL[1])
+    ax.set_xlabel("Meses seguidos k")
+    ax.set_ylabel("P(T = k)")
+    ax.set_title(f"Eje 8 · Permanencia en {nombre} (soporte infinito)")
+    ax.set_xticks(list(k.astype(int)))
+    ax.legend(fontsize=8)
+    ax.grid(True, axis="y", alpha=0.3)
+    fig.tight_layout()
+    return fig
