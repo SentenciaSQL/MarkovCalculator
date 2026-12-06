@@ -41,23 +41,31 @@ class ControladorMonteCarlo:
         self.estado = estado
         self.vista = vista
         self._busy = False
+        self._pending = False
         vista.set_callbacks(
             simular=self.simular,
             datos=self.exportar_datos,
             informe=self.exportar_informe,
         )
-        estado.suscribir(lambda _e: self.simular())
+        estado.suscribir(self._on_estado)
         vista.after(160, self.simular)
+
+    def _on_estado(self, e: EstadoApp) -> None:
+        self.vista.sincronizar_n(e.N)
+        self.simular()
 
     def simular(self) -> None:
         if self._busy:
+            self._pending = True
             return
         try:
             T, N = self.vista.leer_params()
         except ValueError:
-            messagebox.showerror("Monte Carlo", "T≥1 y N≥50.")
+            return  # tipando aún (debounce)
+        if T < 1 or N < 50:
             return
         self._busy = True
+        self._pending = False
         self.vista.set_busy(True)
         P, pi0, semilla = self.estado.P.copy(), self.estado.pi0.copy(), self.estado.semilla
         estados = list(self.estado.estados)
@@ -69,7 +77,12 @@ class ControladorMonteCarlo:
             except Exception as exc:
                 self.vista.after(0, lambda: messagebox.showerror("Monte Carlo", str(exc)))
             finally:
-                self.vista.after(0, lambda: setattr(self, "_busy", False))
+                def fin():
+                    self._busy = False
+                    if self._pending:
+                        self.simular()
+
+                self.vista.after(0, fin)
 
         threading.Thread(target=trabajo, daemon=True).start()
 

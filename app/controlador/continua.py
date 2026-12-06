@@ -15,19 +15,23 @@ class ControladorContinua:
         self.estado = estado
         self.vista = vista
         self._busy = False
+        self._pending = False
         vista.set_callbacks(simular=self.simular)
         estado.suscribir(lambda _e: self.simular())
         vista.after(140, self.simular)
 
     def simular(self) -> None:
         if self._busy:
+            self._pending = True
             return
         try:
             medias, n = self.vista.leer_params()
-        except ValueError as exc:
-            messagebox.showerror("Continua", f"Parámetros inválidos: {exc}")
+        except ValueError:
+            return
+        if n < 100:
             return
         self._busy = True
+        self._pending = False
         self.vista.set_busy(True)
         P, semilla = self.estado.P.copy(), self.estado.semilla
 
@@ -38,7 +42,12 @@ class ControladorContinua:
             except Exception as exc:
                 self.vista.after(0, lambda: messagebox.showerror("Continua", str(exc)))
             finally:
-                self.vista.after(0, lambda: setattr(self, "_busy", False))
+                def fin():
+                    self._busy = False
+                    if self._pending:
+                        self.simular()
+
+                self.vista.after(0, fin)
 
         threading.Thread(target=trabajo, daemon=True).start()
 

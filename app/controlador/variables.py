@@ -15,6 +15,7 @@ class ControladorVariables:
         self.estado = estado
         self.vista = vista
         self._busy = False
+        self._pending = False
         vista.set_callbacks(calcular=self.calcular)
         estado.suscribir(lambda _e: self.calcular())
         vista.after(120, self.calcular)
@@ -23,7 +24,6 @@ class ControladorVariables:
         try:
             a, b = self.vista.leer_ab()
         except ValueError:
-            messagebox.showerror("Variables", "a y b numéricos.")
             return
         try:
             res = svc.analizar(self.estado.P, self.estado.ingresos, a, b, self.estado.estados)
@@ -33,8 +33,10 @@ class ControladorVariables:
             return
 
         if self._busy:
+            self._pending = True
             return
         self._busy = True
+        self._pending = False
         self.vista.set_busy_eje8(True)
         P = self.estado.P.copy()
         estados = list(self.estado.estados)
@@ -47,6 +49,12 @@ class ControladorVariables:
             except Exception as exc:
                 self.vista.after(0, lambda: messagebox.showerror("Eje 8", str(exc)))
             finally:
-                self.vista.after(0, lambda: setattr(self, "_busy", False))
+                def fin():
+                    self._busy = False
+                    self.vista.set_busy_eje8(False)
+                    if self._pending:
+                        self.calcular()
+
+                self.vista.after(0, fin)
 
         threading.Thread(target=trabajo, daemon=True).start()

@@ -29,12 +29,13 @@ def analizar(P: np.ndarray, pi0: np.ndarray, t: int, estados: Sequence[str]) -> 
     tmix = tiempo_mezcla(P, pi, 0.01)
     regular, k = es_regular(P)
     retornos = 1.0 / pi
-    traj = trayectoria_distribucion(pi0, P, max(t, 40))
+    horizonte = max(t, 40)
+    traj = trayectoria_distribucion(pi0, P, horizonte)
     iniciales = {
-        "Todo Inactivo": trayectoria_distribucion(np.array([1.0, 0, 0, 0]), P, 40),
-        "Todo Básico": trayectoria_distribucion(np.array([0, 1.0, 0, 0]), P, 40),
-        "Todo Premium": trayectoria_distribucion(np.array([0, 0, 0, 1.0]), P, 40),
-        "Uniforme": trayectoria_distribucion(np.full(4, 0.25), P, 40),
+        "Todo Inactivo": trayectoria_distribucion(np.array([1.0, 0, 0, 0]), P, horizonte),
+        "Todo Básico": trayectoria_distribucion(np.array([0, 1.0, 0, 0]), P, horizonte),
+        "Todo Premium": trayectoria_distribucion(np.array([0, 0, 0, 1.0]), P, horizonte),
+        "Uniforme": trayectoria_distribucion(np.full(4, 0.25), P, horizonte),
     }
     texto = "\n".join(
         [
