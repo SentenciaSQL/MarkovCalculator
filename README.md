@@ -1,10 +1,14 @@
 # Laboratorio Markov Streaming
 
-Aplicación de escritorio (Tkinter/ttk + matplotlib) sobre el paquete
+Aplicación de escritorio (**Tkinter/ttk + matplotlib**) sobre el paquete
 `markov_streaming` del cuaderno **Colab_Markov_Streaming_v7_menu**.
 
 Caso: *Variables Aleatorias y Procesos de Markov* — plataforma de streaming  
 Maestría en Ciencia de Datos e IA, UASD.
+
+> No usa Streamlit: la UI es de escritorio. Si en el mismo `.venv` tienes
+> Streamlit de otro proyecto, `requirements.txt` fija Pillow `<13` para
+> evitar el conflicto con `reportlab`.
 
 ## Cifras del caso base (semilla 2026)
 
@@ -20,26 +24,27 @@ Maestría en Ciencia de Datos e IA, UASD.
 ## Estructura
 
 ```
-markov_streaming/          # Núcleo de cálculo del Colab (sin cambios de API)
-app/                       # Interfaz de escritorio en arquitectura MVC
-  modelo/                  # Estado + validación + servicios de dominio
-    servicios/             # Orquestan markov_streaming (sin UI)
-  vista/                   # Widgets Tkinter y figuras matplotlib
-    pestanas/              # Solo presentación (leer / mostrar)
-  controlador/             # Conecta eventos de la vista con el modelo
-tests/                     # test_propiedades + test_ejes + test_app
+markov_streaming/          # Núcleo de cálculo del Colab
+app/                       # Interfaz de escritorio (MVC)
+  modelo/
+    servicios/             # markov, variables, montecarlo, megastat,
+                           # simulaciones, exportacion, informe (PDF)…
+  vista/
+    pestanas/              # Solo presentación
+    figuras.py             # Gráficas matplotlib (grafo P, animación…)
+  controlador/             # Eventos → modelo → vista (hilos si hace falta)
+tests/                     # Propiedades, ejes, GUI, megastat, informe, grafo…
 docs/                      # Cuaderno, guía didáctica y enunciado PDF
-scripts/                   # Accesos directos Windows (.bat) y Unix (.sh)
-artifacts/                 # Zip listo para entregar / subir a Colab
+scripts/                   # run_windows.bat / run_unix.sh
 ```
 
 ### Capas MVC
 
 | Capa | Responsabilidad |
 |---|---|
-| **Modelo** | Parámetros compartidos (`EstadoApp`) y servicios que llaman a `markov_streaming` |
-| **Vista** | Construcción de widgets, paneles «Paso a paso» y gráficas embebidas |
-| **Controlador** | Lee la vista, invoca el modelo, actualiza la vista; hilos para simulaciones largas |
+| **Modelo** | Parámetros compartidos (`EstadoApp`) y servicios sobre `markov_streaming` |
+| **Vista** | Widgets Tkinter, paneles «Paso a paso» y figuras embebidas |
+| **Controlador** | Lee la vista, invoca el modelo, actualiza la vista; hilos para sims largas |
 
 ### Material académico en `docs/`
 
@@ -50,9 +55,6 @@ artifacts/                 # Zip listo para entregar / subir a Colab
 | `PROYECTO_1_FINAL_PARA_PRESENTAR.pdf` | Enunciado del Proyecto Final 1 |
 | `README_paquete.md` | README original del repositorio modular |
 
-El núcleo reutiliza las funciones del cuaderno (`matmul`/`matpow`,
-`distribucion`, `estacionaria_sistema`, `ejecutar`, `ks_estadistico`, etc.).
-
 ## Instalación
 
 ### Windows (recomendado)
@@ -61,8 +63,6 @@ El núcleo reutiliza las funciones del cuaderno (`matmul`/`matpow`,
    **Add python.exe to PATH** y **tcl/tk and IDLE**.
 2. En la carpeta del repo, doble clic en `scripts\run_windows.bat`  
    (instala dependencias si faltan y abre la GUI).
-
-Desde CMD / PowerShell:
 
 ```bat
 cd ruta\a\MarkovCalculator
@@ -81,7 +81,7 @@ python -m app.main
 ```
 
 Tras actualizar el repo, vuelva a ejecutar `pip install -r requirements.txt`
-(incluye `reportlab` para el informe ejecutivo PDF). La app arranca aunque
+(incluye `openpyxl`, `reportlab` y el pin de `pillow`). La app **arranca** aunque
 falte `reportlab`; solo fallará al pulsar «Informe ejecutivo (PDF)».
 
 ## Ejecutar
@@ -92,9 +92,7 @@ python -m app.main
 python -m app
 ```
 
-Accesos directos:
-
-- **Windows:** doble clic en `scripts\run_windows.bat` (usa `py -3` si está disponible)
+- **Windows:** `scripts\run_windows.bat` (usa `py -3` si está disponible)
 - macOS/Linux: `bash scripts/run_unix.sh`
 
 CLI del paquete (igual que en el Colab):
@@ -111,6 +109,9 @@ python -m markov_streaming ejes
 pytest -q
 ```
 
+Incluye caso base, ejes, MegaStat, simulaciones/informe PDF, grafo P y
+marcadores de gráficas.
+
 ## Empaquetar .exe (PyInstaller)
 
 ```bash
@@ -124,36 +125,36 @@ En Windows use `;` como separador de `--add-data`.
 
 ## Pestañas de la app
 
-1. Configuración — P 4×4, ingresos, π(0), semilla, N; Validar / Normalizar / Restaurar  
-2. Calculadora Markov — P^t, π(t), regularidad, π, \|λ₂\|, mezcla, retornos; pestaña **Grafo P** (digrafo: aristas ∝ P_ij, nodos ∝ π(t), animación de paseo)  
-3. Variables discretas — PMF, E/Var, Y=aR+b, conjunta, ρ; pestaña **Eje 8 · Geométrica** (meses seguidos en un plan, T~Geom)  
-4. Variable continua — H ~ Exp por plan (activos), FDA, KS  
-5. Monte Carlo — cohorte N×T y error ∝ 1/√N  
-6. LGN y TLC — trayectoria eriódica + histograma de medias  
-7. Campaña upgrade — one-shot, ganancia vs horizonte, break-even  
+1. **Configuración** — P 4×4, ingresos, π(0), semilla, N; Validar / Normalizar /
+   Restaurar / **Aplicar y recalcular**; exports MegaStat, datos e informe  
+2. **Calculadora Markov** — P^t, π(t), regularidad, π, \|λ₂\|, mezcla, retornos;
+   pestañas Evolución, Indep. del inicio y **Grafo P** (digrafo ponderado;
+   nodos ∝ π(t), aristas ∝ P_ij; **Animar paseo** con token suave)  
+3. **Variables discretas** — PMF, E/Var, Y=aR+b, conjunta, ρ; **Eje 8 · Geométrica**  
+4. **Variable continua** — H ~ Exp por plan (activos), FDA, KS  
+5. **Monte Carlo** — cohorte N×T, error ∝ 1/√N; exports datos / informe  
+6. **LGN y TLC** — trayectoria eriódica + histograma de medias  
+7. **Campaña upgrade** — one-shot, ganancia vs horizonte, break-even  
 
 Cada pestaña tiene panel **Paso a paso**, export **PNG** y **CSV**.  
 Las simulaciones largas usan `threading` para no congelar la ventana.
 
-**Gráficas:** se actualizan solo al pulsar el botón de la pestaña (**Calcular**,
-**Simular**, **Animar paseo**) o **Aplicar y recalcular** en Configuración.
-Los marcadores (línea en `t`, nodos ∝ π(t), grosor ∝ P_ij, etc.) reflejan
-el último cálculo, no el tipeo en vivo.
+**Cuándo se redibujan las gráficas:** solo al pulsar el botón de la pestaña
+(**Calcular**, **Simular**, **Animar paseo**) o **Aplicar y recalcular** en
+Configuración — no al tipeo en vivo. Tras Calcular, los marcadores (línea en
+`t`, tamaños de nodo, etc.) reflejan ese resultado.
 
 ## Exportaciones
 
-En **1. Configuración** (y también en **5. Monte Carlo**) hay tres salidas:
+En **1. Configuración** y **5. Monte Carlo**:
 
 | Botón | Formato | Contenido |
 |---|---|---|
-| MegaStat (Excel) | `.xlsx` | Reporte estilo MegaStat (descriptiva, PMF, muestra, correlación, Markov, campaña) |
-| Datos simulación (Excel) | `.xlsx` | Suite MC: KPIs, frecuencias, error vs N, PMF/FDA, muestra R, trayectoria, campaña |
-| Informe ejecutivo (PDF) | `.pdf` | Documento estilizado con resumen, tablas, gráficas y recomendación de campaña |
+| MegaStat (Excel) | `.xlsx` | Descriptiva, PMF, muestra, correlación, Markov, campaña |
+| Datos simulación (Excel) | `.xlsx` | KPIs, frecuencias MC, error vs N, PMF/FDA, muestra R, trayectoria, campaña |
+| Informe ejecutivo (PDF) | `.pdf` | Resumen estilizado, tablas, gráficas y recomendación de campaña |
 
 ### MegaStat (Excel)
-
-Hojas: Portada, Descriptive Statistics, Frequency Distribution, Sample Data,
-Correlation, Markov Summary, Campaign Analysis.
 
 ```python
 from app.modelo.servicios.megastat import generar_megastat
