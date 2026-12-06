@@ -71,8 +71,9 @@ def analizar(P: np.ndarray, pi0: np.ndarray, t: int, estados: Sequence[str]) -> 
         "pi": pi,
         "traj": traj,
         "iniciales": iniciales,
+        "P": np.asarray(P, float),
         "estados": list(estados),
         "texto": texto,
-        "paso": paso,
+        "paso": paso + "\nGrafo: aristas dirigidas ponderadas por P_ij (pestaña «Grafo P»).",
         "csv": csv,
     }
