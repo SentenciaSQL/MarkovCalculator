@@ -30,9 +30,10 @@ def main() -> int:
     except ModuleNotFoundError:
         print(
             "No se pudo iniciar la interfaz: falta tkinter.\n"
+            "Windows: reinstale Python desde python.org y marque "
+            "'tcl/tk and IDLE' + 'Add python.exe to PATH'.\n"
             "Linux: sudo apt-get install python3-tk\n"
-            "macOS: use el Python de python.org o reinstale con Tcl/Tk.\n"
-            "Windows: marque 'tcl/tk' al instalar Python.",
+            "macOS: use el Python de python.org o reinstale con Tcl/Tk.",
             file=sys.stderr,
         )
         return 1
@@ -42,7 +43,9 @@ def main() -> int:
     except ModuleNotFoundError as exc:
         print(
             f"No se pudo iniciar la interfaz: falta el módulo {exc.name!r}.\n"
-            "Instale dependencias con: pip install -r requirements.txt",
+            "Windows:  py -3 -m pip install -r requirements.txt\n"
+            "Otros:    pip install -r requirements.txt\n"
+            "O ejecute scripts\\run_windows.bat / scripts/run_unix.sh",
             file=sys.stderr,
         )
         return 1
