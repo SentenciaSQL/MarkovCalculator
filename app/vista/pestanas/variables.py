@@ -6,7 +6,6 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import Callable, Optional
 
-from app.vista.debounce import Debouncer
 from app.vista.figuras import fig_geometrica, fig_heatmap, fig_pmf_fda
 from app.vista.widgets import PanelGrafica, escribir_paso, exportar_csv, panel_paso_a_paso
 
@@ -17,23 +16,19 @@ class VistaVariablesDiscretas(ttk.Frame):
         self._on_calcular: Optional[Callable] = None
         self._csv = []
         self._ultimo_paso = ""
-        self._debouncer: Optional[Debouncer] = None
         self._construir()
 
     def set_callbacks(self, *, calcular) -> None:
         self._on_calcular = calcular
-        self._debouncer = Debouncer(self, calcular, delay_ms=350)
 
     def _construir(self) -> None:
         top = ttk.Frame(self)
         top.pack(fill=tk.X, padx=8, pady=6)
         ttk.Label(top, text="Y = aR + b · a=").pack(side=tk.LEFT)
         self.var_a = tk.StringVar(value="0.7")
-        self.var_a.trace_add("write", lambda *_: self._debouncer and self._debouncer.trigger())
         ttk.Entry(top, textvariable=self.var_a, width=6).pack(side=tk.LEFT)
         ttk.Label(top, text=" b=").pack(side=tk.LEFT)
         self.var_b = tk.StringVar(value="-1")
-        self.var_b.trace_add("write", lambda *_: self._debouncer and self._debouncer.trigger())
         ttk.Entry(top, textvariable=self.var_b, width=6).pack(side=tk.LEFT)
         ttk.Label(top, text="  Plan eje 8:").pack(side=tk.LEFT, padx=(10, 0))
         self.var_plan = tk.StringVar(value="Premium")
@@ -44,7 +39,6 @@ class VistaVariablesDiscretas(ttk.Frame):
             width=10,
             state="readonly",
         )
-        self.cmb_plan.bind("<<ComboboxSelected>>", lambda *_: self._debouncer and self._debouncer.trigger())
         self.cmb_plan.pack(side=tk.LEFT, padx=4)
         ttk.Button(top, text="Calcular", command=lambda: self._on_calcular and self._on_calcular()).pack(
             side=tk.LEFT, padx=8

@@ -8,7 +8,6 @@ from typing import Callable, Optional, Sequence
 
 import numpy as np
 
-from app.vista.debounce import Debouncer
 from app.vista.figuras import fig_horas
 from app.vista.widgets import PanelGrafica, escribir_paso, exportar_csv, panel_paso_a_paso
 
@@ -21,12 +20,10 @@ class VistaContinua(ttk.Frame):
         self._nombres = list(nombres)
         self._medias_ini = medias_ini
         self._n_ini = n_ini
-        self._debouncer: Optional[Debouncer] = None
         self._construir()
 
     def set_callbacks(self, *, simular) -> None:
         self._on_simular = simular
-        self._debouncer = Debouncer(self, simular, delay_ms=500)
 
     def _construir(self) -> None:
         top = ttk.Frame(self)
@@ -36,12 +33,10 @@ class VistaContinua(ttk.Frame):
         for i, nombre in enumerate(self._nombres):
             ttk.Label(top, text=nombre[:3]).pack(side=tk.LEFT, padx=(6, 0))
             v = tk.StringVar(value=f"{self._medias_ini[i]:.1f}")
-            v.trace_add("write", lambda *_: self._debouncer and self._debouncer.trigger())
             ttk.Entry(top, textvariable=v, width=5).pack(side=tk.LEFT)
             self.vars_m.append(v)
         ttk.Label(top, text="n=").pack(side=tk.LEFT, padx=(8, 0))
         self.var_n = tk.StringVar(value=str(self._n_ini))
-        self.var_n.trace_add("write", lambda *_: self._debouncer and self._debouncer.trigger())
         ttk.Entry(top, textvariable=self.var_n, width=7).pack(side=tk.LEFT)
         ttk.Button(top, text="Simular", command=lambda: self._on_simular and self._on_simular()).pack(
             side=tk.LEFT, padx=8

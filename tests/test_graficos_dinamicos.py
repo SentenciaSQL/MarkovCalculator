@@ -1,11 +1,10 @@
-"""Marcadores dinámicos y debounce de gráficas."""
+"""Marcadores visuales de gráficas (actualizadas solo al Calcular/Simular)."""
 
 from __future__ import annotations
 
 import numpy as np
 
 from app.modelo.servicios import markov as svc
-from app.vista.debounce import Debouncer
 from app.vista.figuras import fig_campana, fig_error_loglog, fig_evolucion, fig_iniciales
 from markov_streaming import config as cfg
 
@@ -36,30 +35,3 @@ def test_fig_error_y_campana_marcas():
     gs = np.linspace(-1, 2, 12)
     fig_c = fig_campana(hs, gs, h_marca=12)
     assert fig_c is not None
-
-
-def test_debouncer_cancela_y_dispara(monkeypatch):
-    llamadas = []
-
-    class FakeWidget:
-        def __init__(self):
-            self._id = 0
-            self.scheduled = []
-
-        def after(self, delay, cb):
-            self._id += 1
-            self.scheduled.append((self._id, delay, cb))
-            return self._id
-
-        def after_cancel(self, aid):
-            self.scheduled = [s for s in self.scheduled if s[0] != aid]
-
-    w = FakeWidget()
-    d = Debouncer(w, lambda: llamadas.append(1), delay_ms=10)
-    d.trigger()
-    d.trigger()
-    assert len(w.scheduled) == 1
-    # ejecuta el callback pendiente
-    _aid, _delay, cb = w.scheduled[0]
-    cb()
-    assert llamadas == [1]

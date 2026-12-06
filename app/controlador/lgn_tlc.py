@@ -27,8 +27,10 @@ class ControladorLGNTLC:
         try:
             T, n = self.vista.leer_params()
         except ValueError:
+            messagebox.showerror("LGN/TLC", "T≥50 y n≥2.")
             return
         if T < 50 or n < 2:
+            messagebox.showerror("LGN/TLC", "T≥50 y n≥2.")
             return
         self._busy = True
         self._pending = False

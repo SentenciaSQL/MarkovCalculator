@@ -61,8 +61,10 @@ class ControladorMonteCarlo:
         try:
             T, N = self.vista.leer_params()
         except ValueError:
-            return  # tipando aún (debounce)
+            messagebox.showerror("Monte Carlo", "T≥1 y N≥50.")
+            return
         if T < 1 or N < 50:
+            messagebox.showerror("Monte Carlo", "T≥1 y N≥50.")
             return
         self._busy = True
         self._pending = False
