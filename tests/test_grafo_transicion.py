@@ -51,3 +51,18 @@ def test_servicio_markov_incluye_P_y_pi_t():
     assert np.allclose(res["P"], cfg.P)
     assert np.allclose(res["pi_t"].sum(), 1.0, atol=1e-8)
     assert "Grafo P" in res["paso"] or "nodos" in res["paso"]
+
+
+def test_grafo_animable_mueve_token_sin_recrear_figura():
+    from app.vista.figuras import GrafoMarkovAnimable
+
+    pi_t = distribucion(cfg.PI0, cfg.P, 12)
+    g = GrafoMarkovAnimable(cfg.P, cfg.ESTADOS, pi_t=pi_t, t=12)
+    fig_id = id(g.fig)
+    g.poner_en_estado(1, texto="Básico")
+    g.mover_token(1, 0, 0.5, texto="Básico → Inactivo")
+    g.poner_en_estado(0, texto="Inactivo")
+    g.ocultar_token()
+    assert id(g.fig) == fig_id
+    x, y = g._punto_arco(1, 2, 0.0)
+    assert np.isfinite(x) and np.isfinite(y)

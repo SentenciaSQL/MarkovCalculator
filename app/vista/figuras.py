@@ -452,3 +452,172 @@ def fig_grafo_transicion(
     )
     fig.tight_layout()
     return fig
+
+
+class GrafoMarkovAnimable:
+    """
+    Grafo P reutilizable para animación suave del paseo.
+
+    Se dibuja una sola vez; luego solo se mueven token / resaltados
+    y se llama ``canvas.draw_idle()`` (sin recrear la figura).
+    """
+
+    def __init__(
+        self,
+        P: np.ndarray,
+        estados: Sequence[str],
+        *,
+        pi_t: Optional[np.ndarray] = None,
+        t: Optional[int] = None,
+        umbral: float = 1e-6,
+    ):
+        from matplotlib.patches import Circle, FancyArrowPatch
+
+        self.P = np.asarray(P, float)
+        self.estados = list(estados)
+        self.n = self.P.shape[0]
+        self.umbral = umbral
+        if pi_t is None:
+            self.pesos = np.full(self.n, 1.0 / self.n)
+        else:
+            pesos = np.asarray(pi_t, float).ravel()
+            s = float(pesos.sum())
+            self.pesos = pesos / s if s > 0 else np.full(self.n, 1.0 / self.n)
+
+        self.fig = fig_grafo_transicion(
+            self.P, self.estados, pi_t=self.pesos, t=t, resaltado=None, umbral=umbral
+        )
+        self.ax = self.fig.axes[0]
+        self.pos, self.angulos = _posiciones_nodos(self.n)
+        r_min, r_max = 0.14, 0.32
+        self.radios = {
+            i: float(r_min + (r_max - r_min) * self.pesos[i] / max(self.pesos.max(), 1e-12))
+            for i in range(self.n)
+        }
+        # curvaturas de aristas (misma lógica que fig_grafo_transicion)
+        self._rad: dict[tuple[int, int], float] = {}
+        for i in range(self.n):
+            for j in range(self.n):
+                if i == j or float(self.P[i, j]) <= umbral:
+                    continue
+                bidir = float(self.P[j, i]) > umbral
+                self._rad[(i, j)] = (0.35 if i < j else -0.35) if bidir else 0.12
+
+        # Artistas de animación (encima del grafo estático)
+        self._anillo = Circle((0, 0), 0.01, fill=False, ec="#111111", lw=2.0, ls="--", visible=False, zorder=8)
+        self._token = Circle((0, 0), 0.07, facecolor="#111111", edgecolor="white", lw=1.5, visible=False, zorder=9)
+        self._edge_glow: Optional[FancyArrowPatch] = None
+        self.ax.add_patch(self._anillo)
+        self.ax.add_patch(self._token)
+        self._estado: Optional[int] = None
+        self._status = self.ax.text(
+            0.5,
+            1.02,
+            "",
+            transform=self.ax.transAxes,
+            ha="center",
+            va="bottom",
+            fontsize=9,
+            color=TINTA,
+            fontweight="bold",
+        )
+
+    def _punto_arco(self, i: int, j: int, u: float) -> tuple[float, float]:
+        """Punto a fracción u∈[0,1] a lo largo de la arista i→j (arco o bucle)."""
+        xi, yi = self.pos[i]
+        if i == j:
+            # órbita alrededor del bucle exterior
+            ang = self.angulos[i]
+            ri = self.radios[i]
+            cx = xi + 1.45 * ri * np.cos(ang)
+            cy = yi + 1.45 * ri * np.sin(ang)
+            loop_r = 0.55 * ri
+            theta = ang - np.pi + 2 * np.pi * u
+            return float(cx + loop_r * np.cos(theta)), float(cy + loop_r * np.sin(theta))
+
+        xj, yj = self.pos[j]
+        ri, rj = self.radios[i], self.radios[j]
+        dx, dy = xj - xi, yj - yi
+        dist = max(np.hypot(dx, dy), 1e-9)
+        ux, uy = dx / dist, dy / dist
+        x0, y0 = xi + ri * ux, yi + ri * uy
+        x1, y1 = xj - rj * ux, yj - rj * uy
+        rad = self._rad.get((i, j), 0.12)
+        # Bezier cuadrática con control perpendicular (aproxima arc3)
+        mx, my = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+        px, py = -(y1 - y0) / dist, (x1 - x0) / dist
+        cx, cy = mx + rad * 0.85 * dist * px, my + rad * 0.85 * dist * py
+        # B(u) = (1-u)^2 P0 + 2(1-u)u C + u^2 P1
+        omu = 1.0 - u
+        x = omu * omu * x0 + 2 * omu * u * cx + u * u * x1
+        y = omu * omu * y0 + 2 * omu * u * cy + u * u * y1
+        return float(x), float(y)
+
+    def poner_en_estado(self, estado: int, texto: str = "") -> None:
+        x, y = self.pos[int(estado)]
+        r = self.radios[int(estado)]
+        self._token.center = (x, y)
+        self._token.set_radius(0.08)
+        self._token.set_visible(True)
+        self._anillo.center = (x, y)
+        self._anillo.set_radius(r + 0.07)
+        self._anillo.set_visible(True)
+        self._estado = int(estado)
+        self._status.set_text(texto)
+        self._quitar_edge_glow()
+
+    def mover_token(self, i: int, j: int, u: float, texto: str = "") -> None:
+        """u∈[0,1]: token viaja de i a j; resalta origen al inicio y destino al final."""
+        from matplotlib.patches import FancyArrowPatch
+
+        x, y = self._punto_arco(int(i), int(j), float(np.clip(u, 0.0, 1.0)))
+        self._token.center = (x, y)
+        self._token.set_radius(0.075)
+        self._token.set_visible(True)
+        # anillo en el destino (crece al acercarse)
+        xj, yj = self.pos[int(j)]
+        rj = self.radios[int(j)]
+        self._anillo.center = (xj, yj)
+        self._anillo.set_radius(rj + 0.05 + 0.04 * u)
+        self._anillo.set_visible(True)
+        self._anillo.set_alpha(0.35 + 0.65 * u)
+        self._status.set_text(texto)
+
+        # glow de la arista activa (recrear barato; no el grafo entero)
+        self._quitar_edge_glow()
+        if i != j:
+            xi, yi = self.pos[int(i)]
+            ri = self.radios[int(i)]
+            dx, dy = xj - xi, yj - yi
+            dist = max(np.hypot(dx, dy), 1e-9)
+            ux, uy = dx / dist, dy / dist
+            start = (xi + ri * ux, yi + ri * uy)
+            end = (xj - rj * ux, yj - rj * uy)
+            rad = self._rad.get((int(i), int(j)), 0.12)
+            self._edge_glow = FancyArrowPatch(
+                start,
+                end,
+                connectionstyle=f"arc3,rad={rad}",
+                arrowstyle="-|>",
+                mutation_scale=16,
+                lw=3.2,
+                color="#111111",
+                alpha=0.35,
+                zorder=6,
+            )
+            self.ax.add_patch(self._edge_glow)
+
+    def _quitar_edge_glow(self) -> None:
+        if self._edge_glow is not None:
+            try:
+                self._edge_glow.remove()
+            except Exception:
+                pass
+            self._edge_glow = None
+
+    def ocultar_token(self) -> None:
+        self._token.set_visible(False)
+        self._anillo.set_visible(False)
+        self._status.set_text("")
+        self._quitar_edge_glow()
+        self._estado = None
