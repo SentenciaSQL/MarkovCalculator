@@ -200,3 +200,181 @@ def fig_geometrica(k: np.ndarray, pmf_teo: np.ndarray, pmf_emp: np.ndarray, nomb
     ax.grid(True, axis="y", alpha=0.3)
     fig.tight_layout()
     return fig
+
+
+def fig_grafo_transicion(
+    P: np.ndarray,
+    estados: Sequence[str],
+    *,
+    umbral: float = 1e-6,
+) -> Figure:
+    """
+    Grafo dirigido ponderado por P_ij (cadena de Markov).
+
+    Nodos en círculo; aristas con etiqueta P_ij; bucles para P_ii.
+    No añade dependencias nuevas (solo matplotlib).
+    """
+    from matplotlib.patches import Circle, FancyArrowPatch
+
+    P = np.asarray(P, float)
+    n = P.shape[0]
+    estados = list(estados)
+    if P.shape != (n, n) or len(estados) != n:
+        raise ValueError("P y estados deben tener la misma dimensión n×n.")
+
+    fig = Figure(figsize=(6.8, 6.2), dpi=100)
+    ax = fig.add_subplot(111)
+    ax.set_aspect("equal")
+    ax.axis("off")
+
+    # Posiciones en círculo (empezando arriba, sentido horario visual)
+    radio = 1.0
+    angulos = np.linspace(np.pi / 2, np.pi / 2 + 2 * np.pi, n, endpoint=False)
+    pos = {i: (float(radio * np.cos(a)), float(radio * np.sin(a))) for i, a in enumerate(angulos)}
+    r_nodo = 0.22 if n <= 4 else 0.18
+
+    # Aristas (primero, detrás de los nodos)
+    for i in range(n):
+        for j in range(n):
+            pij = float(P[i, j])
+            if pij <= umbral:
+                continue
+            color = COL[i % len(COL)]
+            xi, yi = pos[i]
+            xj, yj = pos[j]
+            etiqueta = f"{pij:.2f}" if abs(pij - round(pij, 2)) < 1e-9 else f"{pij:.3f}"
+
+            if i == j:
+                # Bucle: arco alrededor del nodo, hacia afuera
+                ang = angulos[i]
+                cx = xi + 1.35 * r_nodo * np.cos(ang)
+                cy = yi + 1.35 * r_nodo * np.sin(ang)
+                loop = Circle(
+                    (cx, cy),
+                    0.55 * r_nodo,
+                    fill=False,
+                    ec=color,
+                    lw=1.8,
+                    zorder=1,
+                )
+                ax.add_patch(loop)
+                # Flecha pequeña sobre el bucle
+                t0 = ang + 0.9
+                ax.annotate(
+                    "",
+                    xy=(cx + 0.55 * r_nodo * np.cos(t0), cy + 0.55 * r_nodo * np.sin(t0)),
+                    xytext=(
+                        cx + 0.55 * r_nodo * np.cos(t0 - 0.35),
+                        cy + 0.55 * r_nodo * np.sin(t0 - 0.35),
+                    ),
+                    arrowprops=dict(arrowstyle="-|>", color=color, lw=1.6),
+                    zorder=2,
+                )
+                ax.text(
+                    cx + 0.95 * r_nodo * np.cos(ang),
+                    cy + 0.95 * r_nodo * np.sin(ang),
+                    etiqueta,
+                    ha="center",
+                    va="center",
+                    fontsize=8,
+                    color=TINTA,
+                    fontweight="bold",
+                    zorder=3,
+                    bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85),
+                )
+                continue
+
+            # Curvatura: opuesta si hay arista de vuelta (más abierta)
+            bidir = float(P[j, i]) > umbral
+            if bidir:
+                rad = 0.35 if i < j else -0.35
+            else:
+                rad = 0.12
+
+            # Acortar hacia el borde del círculo nodo
+            dx, dy = xj - xi, yj - yi
+            dist = max(np.hypot(dx, dy), 1e-9)
+            ux, uy = dx / dist, dy / dist
+            start = (xi + r_nodo * ux, yi + r_nodo * uy)
+            end = (xj - r_nodo * ux, yj - r_nodo * uy)
+
+            arrow = FancyArrowPatch(
+                start,
+                end,
+                connectionstyle=f"arc3,rad={rad}",
+                arrowstyle="-|>",
+                mutation_scale=14,
+                lw=1.6,
+                color=color,
+                zorder=1,
+            )
+            ax.add_patch(arrow)
+
+            # Etiqueta cerca del origen (t≈0.28) para separar pares bidireccionales
+            t = 0.28
+            bx = (1 - t) * start[0] + t * end[0]
+            by = (1 - t) * start[1] + t * end[1]
+            # Normal perpendicular al segmento, hacia el lado del arco
+            px, py = -(end[1] - start[1]) / dist, (end[0] - start[0]) / dist
+            off = 0.22 * (1.0 if rad >= 0 else -1.0)
+            mx, my = bx + off * px, by + off * py
+            ax.text(
+                mx,
+                my,
+                etiqueta,
+                ha="center",
+                va="center",
+                fontsize=8,
+                color=color,
+                fontweight="bold",
+                zorder=3,
+                bbox=dict(boxstyle="round,pad=0.12", fc="white", ec=color, lw=0.6, alpha=0.92),
+            )
+
+    # Nodos
+    for i, nombre in enumerate(estados):
+        x, y = pos[i]
+        circ = Circle(
+            (x, y),
+            r_nodo,
+            facecolor="white",
+            edgecolor=COL[i % len(COL)],
+            lw=2.4,
+            zorder=4,
+        )
+        ax.add_patch(circ)
+        # Etiqueta corta dentro del nodo
+        corto = nombre if len(nombre) <= 9 else (nombre[:7] + "…")
+        ax.text(
+            x,
+            y,
+            corto,
+            ha="center",
+            va="center",
+            fontsize=8 if len(corto) > 6 else 9,
+            fontweight="bold",
+            color=TINTA,
+            zorder=5,
+        )
+
+    ax.set_xlim(-1.75, 1.75)
+    ax.set_ylim(-1.75, 1.75)
+    ax.set_title(
+        r"Grafo dirigido ponderado · $P_{ij}=\mathbb{P}(X_{t+1}=j\mid X_t=i)$",
+        fontsize=11,
+        color=TINTA,
+        pad=8,
+    )
+    leyenda = "  ·  ".join(f"{estados[i]}" for i in range(n))
+    ax.text(
+        0.5,
+        -0.02,
+        leyenda,
+        transform=ax.transAxes,
+        ha="center",
+        va="top",
+        fontsize=8,
+        color=TINTA2,
+    )
+    fig.tight_layout()
+    return fig
