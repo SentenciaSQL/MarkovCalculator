@@ -135,10 +135,10 @@ En Windows use `;` como separador de `--add-data`.
 Cada pestaña tiene panel **Paso a paso**, export **PNG** y **CSV**.  
 Las simulaciones largas usan `threading` para no congelar la ventana.
 
-**Gráficas dinámicas:** al cambiar `t`, `T`, `N`, sliders (`n`, horizonte), `a`/`b` o
-la matriz (vía **Aplicar**), las figuras se recalculan solos (debounce). Los
-marcadores visuales (línea en `t`, tamaño de nodos ∝ π(t), grosor ∝ P_ij, N
-actual, horizonte de campaña) reflejan el parámetro vigente.
+**Gráficas:** se actualizan solo al pulsar el botón de la pestaña (**Calcular**,
+**Simular**, **Animar paseo**) o **Aplicar y recalcular** en Configuración.
+Los marcadores (línea en `t`, nodos ∝ π(t), grosor ∝ P_ij, etc.) reflejan
+el último cálculo, no el tipeo en vivo.
 
 ## Exportaciones
 

@@ -8,7 +8,6 @@ from typing import Callable, Optional, Sequence
 
 import numpy as np
 
-from app.vista.debounce import Debouncer
 from app.vista.figuras import fig_campana
 from app.vista.widgets import PanelGrafica, escribir_paso, exportar_csv, panel_paso_a_paso
 
@@ -20,25 +19,21 @@ class VistaCampana(ttk.Frame):
         self._csv = []
         self._costo_ini = costo_ini
         self._fila_ini = list(fila_ini)
-        self._debouncer: Optional[Debouncer] = None
         self._construir()
 
     def set_callbacks(self, *, calcular) -> None:
         self._on_calcular = calcular
-        self._debouncer = Debouncer(self, calcular, delay_ms=250)
 
     def _construir(self) -> None:
         top = ttk.Frame(self)
         top.pack(fill=tk.X, padx=8, pady=6)
         ttk.Label(top, text="Costo:").pack(side=tk.LEFT)
         self.var_costo = tk.StringVar(value=f"{self._costo_ini:.2f}")
-        self.var_costo.trace_add("write", lambda *_: self._debouncer and self._debouncer.trigger())
         ttk.Entry(top, textvariable=self.var_costo, width=7).pack(side=tk.LEFT, padx=4)
         ttk.Label(top, text="Fila Básico →").pack(side=tk.LEFT, padx=(8, 0))
         self.vars_fila = []
         for x in self._fila_ini:
             v = tk.StringVar(value=f"{x:.2f}")
-            v.trace_add("write", lambda *_: self._debouncer and self._debouncer.trigger())
             ttk.Entry(top, textvariable=v, width=6).pack(side=tk.LEFT, padx=2)
             self.vars_fila.append(v)
         ttk.Label(top, text="Horizonte:").pack(side=tk.LEFT, padx=(8, 0))
@@ -67,8 +62,6 @@ class VistaCampana(ttk.Frame):
         self.var_h.set(h)
         if hasattr(self, "lbl_h"):
             self.lbl_h.configure(text=str(h))
-        if self._debouncer:
-            self._debouncer.trigger()
 
     def leer_params(self) -> tuple[float, np.ndarray, int]:
         costo = float(self.var_costo.get().replace(",", "."))

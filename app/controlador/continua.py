@@ -26,9 +26,11 @@ class ControladorContinua:
             return
         try:
             medias, n = self.vista.leer_params()
-        except ValueError:
+        except ValueError as exc:
+            messagebox.showerror("Continua", f"Parámetros inválidos: {exc}")
             return
         if n < 100:
+            messagebox.showerror("Continua", "n ≥ 100.")
             return
         self._busy = True
         self._pending = False

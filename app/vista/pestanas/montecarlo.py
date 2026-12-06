@@ -6,7 +6,6 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import Callable, Optional
 
-from app.vista.debounce import Debouncer
 from app.vista.figuras import fig_error_loglog, fig_mc_barras
 from app.vista.widgets import PanelGrafica, escribir_paso, exportar_csv, panel_paso_a_paso
 
@@ -19,25 +18,21 @@ class VistaMonteCarlo(ttk.Frame):
         self._on_informe: Optional[Callable] = None
         self._csv = []
         self._n_ini = n_ini
-        self._debouncer: Optional[Debouncer] = None
         self._construir()
 
     def set_callbacks(self, *, simular, datos=None, informe=None) -> None:
         self._on_simular = simular
         self._on_datos = datos
         self._on_informe = informe
-        self._debouncer = Debouncer(self, simular, delay_ms=450)
 
     def _construir(self) -> None:
         top = ttk.Frame(self)
         top.pack(fill=tk.X, padx=8, pady=6)
         ttk.Label(top, text="T:").pack(side=tk.LEFT)
         self.var_T = tk.StringVar(value="24")
-        self.var_T.trace_add("write", lambda *_: self._debouncer and self._debouncer.trigger())
         ttk.Entry(top, textvariable=self.var_T, width=6).pack(side=tk.LEFT, padx=4)
         ttk.Label(top, text="N:").pack(side=tk.LEFT)
         self.var_N = tk.StringVar(value=str(self._n_ini))
-        self.var_N.trace_add("write", lambda *_: self._debouncer and self._debouncer.trigger())
         ttk.Entry(top, textvariable=self.var_N, width=8).pack(side=tk.LEFT, padx=4)
         ttk.Button(top, text="Simular", command=lambda: self._on_simular and self._on_simular()).pack(
             side=tk.LEFT, padx=8
@@ -68,7 +63,7 @@ class VistaMonteCarlo(ttk.Frame):
         return int(self.var_T.get()), int(self.var_N.get())
 
     def sincronizar_n(self, n: int) -> None:
-        """Actualiza N desde el estado global sin disparar debounce en bucle."""
+        """Actualiza el campo N cuando Configuración aplica un nuevo valor."""
         actual = self.var_N.get()
         if actual != str(n):
             self.var_N.set(str(n))

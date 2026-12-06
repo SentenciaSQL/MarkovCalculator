@@ -8,7 +8,6 @@ from typing import Callable, Optional
 
 import numpy as np
 
-from app.vista.debounce import Debouncer
 from app.vista.figuras import fig_evolucion, fig_grafo_transicion, fig_iniciales
 from app.vista.widgets import PanelGrafica, escribir_paso, exportar_csv, panel_paso_a_paso
 
@@ -24,19 +23,16 @@ class VistaMarkov(ttk.Frame):
         self._anim_paso = 0
         self._anim_estado = 0
         self._anim_trayectoria: list[int] = []
-        self._debouncer: Optional[Debouncer] = None
         self._construir()
 
     def set_callbacks(self, *, calcular) -> None:
         self._on_calcular = calcular
-        self._debouncer = Debouncer(self, calcular, delay_ms=300)
 
     def _construir(self) -> None:
         top = ttk.Frame(self)
         top.pack(fill=tk.X, padx=8, pady=6)
         ttk.Label(top, text="t (meses):").pack(side=tk.LEFT)
         self.var_t = tk.StringVar(value="12")
-        self.var_t.trace_add("write", lambda *_: self._debouncer and self._debouncer.trigger())
         ttk.Entry(top, textvariable=self.var_t, width=8).pack(side=tk.LEFT, padx=4)
         ttk.Button(top, text="Calcular", command=lambda: self._on_calcular and self._on_calcular()).pack(
             side=tk.LEFT, padx=4

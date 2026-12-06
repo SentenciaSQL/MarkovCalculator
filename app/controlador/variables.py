@@ -24,6 +24,7 @@ class ControladorVariables:
         try:
             a, b = self.vista.leer_ab()
         except ValueError:
+            messagebox.showerror("Variables", "a y b numéricos.")
             return
         try:
             res = svc.analizar(self.estado.P, self.estado.ingresos, a, b, self.estado.estados)
