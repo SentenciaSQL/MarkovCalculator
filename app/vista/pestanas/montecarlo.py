@@ -14,12 +14,16 @@ class VistaMonteCarlo(ttk.Frame):
     def __init__(self, master, n_ini: int = 5000, **kwargs):
         super().__init__(master, **kwargs)
         self._on_simular: Optional[Callable] = None
+        self._on_datos: Optional[Callable] = None
+        self._on_informe: Optional[Callable] = None
         self._csv = []
         self._n_ini = n_ini
         self._construir()
 
-    def set_callbacks(self, *, simular) -> None:
+    def set_callbacks(self, *, simular, datos=None, informe=None) -> None:
         self._on_simular = simular
+        self._on_datos = datos
+        self._on_informe = informe
 
     def _construir(self) -> None:
         top = ttk.Frame(self)
@@ -35,6 +39,16 @@ class VistaMonteCarlo(ttk.Frame):
         )
         ttk.Button(top, text="Exportar gráfica (PNG)", command=self._png).pack(side=tk.LEFT, padx=4)
         ttk.Button(top, text="Exportar resultados (CSV)", command=self._csv_btn).pack(side=tk.LEFT, padx=4)
+        ttk.Button(
+            top,
+            text="Datos simulación (Excel)",
+            command=lambda: self._on_datos and self._on_datos(),
+        ).pack(side=tk.LEFT, padx=4)
+        ttk.Button(
+            top,
+            text="Informe ejecutivo (PDF)",
+            command=lambda: self._on_informe and self._on_informe(),
+        ).pack(side=tk.LEFT, padx=4)
         self.lbl = ttk.Label(self, text="")
         self.lbl.pack(anchor=tk.W, padx=8)
         self.nb = ttk.Notebook(self)

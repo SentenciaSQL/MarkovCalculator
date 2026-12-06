@@ -116,20 +116,20 @@ En Windows use `;` como separador de `--add-data`.
 Cada pestaña tiene panel **Paso a paso**, export **PNG** y **CSV**.  
 Las simulaciones largas usan `threading` para no congelar la ventana.
 
-## Exportar MegaStat (Excel)
+## Exportaciones
 
-En la pestaña **1. Configuración** pulse **Exportar MegaStat (Excel)**.  
-Se genera un `.xlsx` con hojas al estilo MegaStat:
+En **1. Configuración** (y también en **5. Monte Carlo**) hay tres salidas:
 
-- Portada  
-- Descriptive Statistics (E[R], σ, cuartiles de la muestra, etc.)  
-- Frequency Distribution (PMF / FDA)  
-- Sample Data (simulación)  
-- Correlation (ρ entre meses)  
-- Markov Summary  
-- Campaign Analysis  
+| Botón | Formato | Contenido |
+|---|---|---|
+| MegaStat (Excel) | `.xlsx` | Reporte estilo MegaStat (descriptiva, PMF, muestra, correlación, Markov, campaña) |
+| Datos simulación (Excel) | `.xlsx` | Suite MC: KPIs, frecuencias, error vs N, PMF/FDA, muestra R, trayectoria, campaña |
+| Informe ejecutivo (PDF) | `.pdf` | Documento estilizado con resumen, tablas, gráficas y recomendación de campaña |
 
-También se puede generar por código:
+### MegaStat (Excel)
+
+Hojas: Portada, Descriptive Statistics, Frequency Distribution, Sample Data,
+Correlation, Markov Summary, Campaign Analysis.
 
 ```python
 from app.modelo.servicios.megastat import generar_megastat
@@ -140,4 +140,20 @@ generar_megastat(
     P=cfg.P, ingresos=cfg.INGRESO, pi0=cfg.PI0,
     estados=cfg.ESTADOS, semilla=2026,
 )
+```
+
+### Datos de simulación + informe ejecutivo
+
+```python
+from app.modelo.servicios.simulaciones import ejecutar_simulaciones
+from app.modelo.servicios.exportacion import exportar_datos_simulacion
+from app.modelo.servicios.informe import generar_informe_ejecutivo
+from markov_streaming import config as cfg
+
+res = ejecutar_simulaciones(
+    P=cfg.P, ingresos=cfg.INGRESO, pi0=cfg.PI0,
+    estados=cfg.ESTADOS, semilla=2026, N=2000, T=24,
+)
+exportar_datos_simulacion("Datos_Simulacion_Markov.xlsx", resultado=res)
+generar_informe_ejecutivo("Informe_Ejecutivo_Markov_Streaming.pdf", resultado=res)
 ```
