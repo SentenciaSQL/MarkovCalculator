@@ -125,7 +125,7 @@ En Windows use `;` como separador de `--add-data`.
 ## Pestañas de la app
 
 1. Configuración — P 4×4, ingresos, π(0), semilla, N; Validar / Normalizar / Restaurar  
-2. Calculadora Markov — P^t, π(t), regularidad, π, \|λ₂\|, mezcla, retornos; pestaña **Grafo P** (digrafo ponderado por P_ij)  
+2. Calculadora Markov — P^t, π(t), regularidad, π, \|λ₂\|, mezcla, retornos; pestaña **Grafo P** (digrafo: aristas ∝ P_ij, nodos ∝ π(t), animación de paseo)  
 3. Variables discretas — PMF, E/Var, Y=aR+b, conjunta, ρ; pestaña **Eje 8 · Geométrica** (meses seguidos en un plan, T~Geom)  
 4. Variable continua — H ~ Exp por plan (activos), FDA, KS  
 5. Monte Carlo — cohorte N×T y error ∝ 1/√N  

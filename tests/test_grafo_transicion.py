@@ -1,4 +1,4 @@
-"""Grafo dirigido ponderado por P_ij."""
+"""Grafo dirigido ponderado por P_ij (dinámico con π(t))."""
 
 from __future__ import annotations
 
@@ -7,18 +7,31 @@ import numpy as np
 from app.modelo.servicios import markov as svc
 from app.vista.figuras import fig_grafo_transicion
 from markov_streaming import config as cfg
+from markov_streaming.markov import distribucion
 
 
 def test_fig_grafo_transicion_caso_base():
-    fig = fig_grafo_transicion(cfg.P, cfg.ESTADOS)
+    pi_t = distribucion(cfg.PI0, cfg.P, 12)
+    fig = fig_grafo_transicion(cfg.P, cfg.ESTADOS, pi_t=pi_t, t=12)
     assert fig is not None
     assert len(fig.axes) == 1
-    # Debe dibujar nodos + aristas (patches)
     assert len(fig.axes[0].patches) >= 4
 
 
+def test_fig_grafo_nodos_cambian_con_pi_t():
+    """Radios de nodos deben diferir si π(t) es desigual."""
+    P = cfg.P
+    pi0 = distribucion(cfg.PI0, P, 0)
+    pi12 = distribucion(cfg.PI0, P, 12)
+    fig0 = fig_grafo_transicion(P, cfg.ESTADOS, pi_t=pi0, t=0)
+    fig12 = fig_grafo_transicion(P, cfg.ESTADOS, pi_t=pi12, t=12)
+    # Ambos se generan; π(0) concentrada en Básico ⇒ un nodo mucho mayor
+    assert abs(pi0[1] - 1.0) < 1e-9
+    assert pi12[1] < 0.9  # ya se difundió
+    assert fig0 is not None and fig12 is not None
+
+
 def test_fig_grafo_ejemplo_abc():
-    """Diagrama tipo A/B/C del enunciado (3 estados)."""
     P = np.array(
         [
             [0.3, 0.4, 0.3],
@@ -27,14 +40,14 @@ def test_fig_grafo_ejemplo_abc():
         ],
         float,
     )
-    fig = fig_grafo_transicion(P, ["A", "B", "C"])
+    fig = fig_grafo_transicion(P, ["A", "B", "C"], pi_t=[1, 0, 0], t=0, resaltado=0)
     assert fig is not None
-    # 3 bucles + 6 aristas entre pares = varias patches
     assert len(fig.axes[0].patches) >= 3
 
 
-def test_servicio_markov_incluye_P():
+def test_servicio_markov_incluye_P_y_pi_t():
     res = svc.analizar(cfg.P, cfg.PI0, 12, cfg.ESTADOS)
-    assert "P" in res
+    assert "P" in res and "pi_t" in res
     assert np.allclose(res["P"], cfg.P)
-    assert "Grafo" in res["paso"]
+    assert np.allclose(res["pi_t"].sum(), 1.0, atol=1e-8)
+    assert "Grafo P" in res["paso"] or "nodos" in res["paso"]

@@ -202,17 +202,27 @@ def fig_geometrica(k: np.ndarray, pmf_teo: np.ndarray, pmf_emp: np.ndarray, nomb
     return fig
 
 
+def _posiciones_nodos(n: int, radio: float = 1.0) -> tuple[dict[int, tuple[float, float]], np.ndarray]:
+    angulos = np.linspace(np.pi / 2, np.pi / 2 + 2 * np.pi, n, endpoint=False)
+    pos = {i: (float(radio * np.cos(a)), float(radio * np.sin(a))) for i, a in enumerate(angulos)}
+    return pos, angulos
+
+
 def fig_grafo_transicion(
     P: np.ndarray,
     estados: Sequence[str],
     *,
+    pi_t: Optional[np.ndarray] = None,
+    t: Optional[int] = None,
+    resaltado: Optional[int] = None,
     umbral: float = 1e-6,
 ) -> Figure:
     """
-    Grafo dirigido ponderado por P_ij (cadena de Markov).
+    Grafo dirigido ponderado por P_ij (cadena de Markov), dinámico:
 
-    Nodos en círculo; aristas con etiqueta P_ij; bucles para P_ii.
-    No añade dependencias nuevas (solo matplotlib).
+    - Grosor de arista ∝ P_ij (cambia al Aplicar una nueva P).
+    - Radio / relleno del nodo ∝ π(t) (cambia al variar t y Calcular).
+    - ``resaltado`` marca el estado actual en una animación de paseo.
     """
     from matplotlib.patches import Circle, FancyArrowPatch
 
@@ -222,18 +232,28 @@ def fig_grafo_transicion(
     if P.shape != (n, n) or len(estados) != n:
         raise ValueError("P y estados deben tener la misma dimensión n×n.")
 
-    fig = Figure(figsize=(6.8, 6.2), dpi=100)
+    if pi_t is None:
+        pesos = np.full(n, 1.0 / n)
+    else:
+        pesos = np.asarray(pi_t, float).ravel()
+        if pesos.shape != (n,):
+            raise ValueError("pi_t debe tener longitud n.")
+        s = float(pesos.sum())
+        pesos = pesos / s if s > 0 else np.full(n, 1.0 / n)
+
+    fig = Figure(figsize=(6.8, 6.4), dpi=100)
     ax = fig.add_subplot(111)
     ax.set_aspect("equal")
     ax.axis("off")
 
-    # Posiciones en círculo (empezando arriba, sentido horario visual)
-    radio = 1.0
-    angulos = np.linspace(np.pi / 2, np.pi / 2 + 2 * np.pi, n, endpoint=False)
-    pos = {i: (float(radio * np.cos(a)), float(radio * np.sin(a))) for i, a in enumerate(angulos)}
-    r_nodo = 0.22 if n <= 4 else 0.18
+    pos, angulos = _posiciones_nodos(n)
+    r_base = 0.16 if n <= 4 else 0.14
+    r_min, r_max = 0.14, 0.32
 
-    # Aristas (primero, detrás de los nodos)
+    def radio_nodo(i: int) -> float:
+        return float(r_min + (r_max - r_min) * pesos[i] / max(pesos.max(), 1e-12))
+
+    # Aristas
     for i in range(n):
         for j in range(n):
             pij = float(P[i, j])
@@ -243,84 +263,69 @@ def fig_grafo_transicion(
             xi, yi = pos[i]
             xj, yj = pos[j]
             etiqueta = f"{pij:.2f}" if abs(pij - round(pij, 2)) < 1e-9 else f"{pij:.3f}"
+            lw = 0.8 + 3.2 * pij  # grosor dinámico
+            ri, rj = radio_nodo(i), radio_nodo(j)
 
             if i == j:
-                # Bucle: arco alrededor del nodo, hacia afuera
                 ang = angulos[i]
-                cx = xi + 1.35 * r_nodo * np.cos(ang)
-                cy = yi + 1.35 * r_nodo * np.sin(ang)
-                loop = Circle(
-                    (cx, cy),
-                    0.55 * r_nodo,
-                    fill=False,
-                    ec=color,
-                    lw=1.8,
-                    zorder=1,
+                cx = xi + 1.45 * ri * np.cos(ang)
+                cy = yi + 1.45 * ri * np.sin(ang)
+                loop_r = 0.55 * ri
+                ax.add_patch(
+                    Circle((cx, cy), loop_r, fill=False, ec=color, lw=lw, zorder=1)
                 )
-                ax.add_patch(loop)
-                # Flecha pequeña sobre el bucle
                 t0 = ang + 0.9
                 ax.annotate(
                     "",
-                    xy=(cx + 0.55 * r_nodo * np.cos(t0), cy + 0.55 * r_nodo * np.sin(t0)),
+                    xy=(cx + loop_r * np.cos(t0), cy + loop_r * np.sin(t0)),
                     xytext=(
-                        cx + 0.55 * r_nodo * np.cos(t0 - 0.35),
-                        cy + 0.55 * r_nodo * np.sin(t0 - 0.35),
+                        cx + loop_r * np.cos(t0 - 0.35),
+                        cy + loop_r * np.sin(t0 - 0.35),
                     ),
-                    arrowprops=dict(arrowstyle="-|>", color=color, lw=1.6),
+                    arrowprops=dict(arrowstyle="-|>", color=color, lw=lw),
                     zorder=2,
                 )
                 ax.text(
-                    cx + 0.95 * r_nodo * np.cos(ang),
-                    cy + 0.95 * r_nodo * np.sin(ang),
+                    cx + 1.05 * ri * np.cos(ang),
+                    cy + 1.05 * ri * np.sin(ang),
                     etiqueta,
                     ha="center",
                     va="center",
                     fontsize=8,
-                    color=TINTA,
+                    color=color,
                     fontweight="bold",
                     zorder=3,
-                    bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85),
+                    bbox=dict(boxstyle="round,pad=0.12", fc="white", ec=color, lw=0.5, alpha=0.92),
                 )
                 continue
 
-            # Curvatura: opuesta si hay arista de vuelta (más abierta)
             bidir = float(P[j, i]) > umbral
-            if bidir:
-                rad = 0.35 if i < j else -0.35
-            else:
-                rad = 0.12
-
-            # Acortar hacia el borde del círculo nodo
+            rad = (0.35 if i < j else -0.35) if bidir else 0.12
             dx, dy = xj - xi, yj - yi
             dist = max(np.hypot(dx, dy), 1e-9)
             ux, uy = dx / dist, dy / dist
-            start = (xi + r_nodo * ux, yi + r_nodo * uy)
-            end = (xj - r_nodo * ux, yj - r_nodo * uy)
-
-            arrow = FancyArrowPatch(
-                start,
-                end,
-                connectionstyle=f"arc3,rad={rad}",
-                arrowstyle="-|>",
-                mutation_scale=14,
-                lw=1.6,
-                color=color,
-                zorder=1,
+            start = (xi + ri * ux, yi + ri * uy)
+            end = (xj - rj * ux, yj - rj * uy)
+            ax.add_patch(
+                FancyArrowPatch(
+                    start,
+                    end,
+                    connectionstyle=f"arc3,rad={rad}",
+                    arrowstyle="-|>",
+                    mutation_scale=12 + 8 * pij,
+                    lw=lw,
+                    color=color,
+                    zorder=1,
+                )
             )
-            ax.add_patch(arrow)
-
-            # Etiqueta cerca del origen (t≈0.28) para separar pares bidireccionales
-            t = 0.28
-            bx = (1 - t) * start[0] + t * end[0]
-            by = (1 - t) * start[1] + t * end[1]
-            # Normal perpendicular al segmento, hacia el lado del arco
+            tt = 0.28
+            bx = (1 - tt) * start[0] + tt * end[0]
+            by = (1 - tt) * start[1] + tt * end[1]
             px, py = -(end[1] - start[1]) / dist, (end[0] - start[0]) / dist
             off = 0.22 * (1.0 if rad >= 0 else -1.0)
-            mx, my = bx + off * px, by + off * py
             ax.text(
-                mx,
-                my,
+                bx + off * px,
+                by + off * py,
                 etiqueta,
                 ha="center",
                 va="center",
@@ -331,23 +336,32 @@ def fig_grafo_transicion(
                 bbox=dict(boxstyle="round,pad=0.12", fc="white", ec=color, lw=0.6, alpha=0.92),
             )
 
-    # Nodos
+    # Nodos (tamaño / alpha según π(t))
     for i, nombre in enumerate(estados):
         x, y = pos[i]
-        circ = Circle(
-            (x, y),
-            r_nodo,
-            facecolor="white",
-            edgecolor=COL[i % len(COL)],
-            lw=2.4,
-            zorder=4,
+        r = radio_nodo(i)
+        alpha = 0.18 + 0.72 * pesos[i] / max(pesos.max(), 1e-12)
+        face = COL[i % len(COL)]
+        destacado = resaltado is not None and int(resaltado) == i
+        ax.add_patch(
+            Circle(
+                (x, y),
+                r,
+                facecolor=face,
+                alpha=alpha if not destacado else 0.95,
+                edgecolor="#111111" if destacado else face,
+                lw=3.2 if destacado else 2.2,
+                zorder=4,
+            )
         )
-        ax.add_patch(circ)
-        # Etiqueta corta dentro del nodo
+        if destacado:
+            ax.add_patch(
+                Circle((x, y), r + 0.06, fill=False, ec="#111111", lw=1.2, ls="--", zorder=4)
+            )
         corto = nombre if len(nombre) <= 9 else (nombre[:7] + "…")
         ax.text(
             x,
-            y,
+            y + 0.02,
             corto,
             ha="center",
             va="center",
@@ -356,24 +370,34 @@ def fig_grafo_transicion(
             color=TINTA,
             zorder=5,
         )
+        ax.text(
+            x,
+            y - 0.55 * r,
+            f"π={pesos[i]:.3f}",
+            ha="center",
+            va="top",
+            fontsize=7,
+            color=TINTA2,
+            zorder=5,
+        )
 
-    ax.set_xlim(-1.75, 1.75)
-    ax.set_ylim(-1.75, 1.75)
+    ax.set_xlim(-1.85, 1.85)
+    ax.set_ylim(-1.85, 1.85)
+    t_txt = f"t={t}" if t is not None else "t"
     ax.set_title(
-        r"Grafo dirigido ponderado · $P_{ij}=\mathbb{P}(X_{t+1}=j\mid X_t=i)$",
-        fontsize=11,
+        rf"Grafo $P_{{ij}}$ · nodos ∝ $\pi^{{({t_txt})}}$ · grosor arista ∝ $P_{{ij}}$",
+        fontsize=10,
         color=TINTA,
         pad=8,
     )
-    leyenda = "  ·  ".join(f"{estados[i]}" for i in range(n))
     ax.text(
         0.5,
         -0.02,
-        leyenda,
+        "Aristas: cambian al Aplicar P en Configuración  ·  Nodos: cambian con t / Calcular",
         transform=ax.transAxes,
         ha="center",
         va="top",
-        fontsize=8,
+        fontsize=7.5,
         color=TINTA2,
     )
     fig.tight_layout()
