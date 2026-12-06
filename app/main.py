@@ -26,7 +26,26 @@ def main() -> int:
         pass
 
     try:
+        import tkinter  # noqa: F401
+    except ModuleNotFoundError:
+        print(
+            "No se pudo iniciar la interfaz: falta tkinter.\n"
+            "Linux: sudo apt-get install python3-tk\n"
+            "macOS: use el Python de python.org o reinstale con Tcl/Tk.\n"
+            "Windows: marque 'tcl/tk' al instalar Python.",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
         root = crear_ventana()
+    except ModuleNotFoundError as exc:
+        print(
+            f"No se pudo iniciar la interfaz: falta el módulo {exc.name!r}.\n"
+            "Instale dependencias con: pip install -r requirements.txt",
+            file=sys.stderr,
+        )
+        return 1
     except Exception as exc:
         print(f"No se pudo iniciar la interfaz: {exc}", file=sys.stderr)
         return 1
